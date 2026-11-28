@@ -7,12 +7,9 @@
 	let dark = $state(false);
 </script>
 
-<svelte:head
-	><title>Sauna Studio — スタッフ向け案内</title><meta
-		name="robots"
-		content="noindex, nofollow"
-	/></svelte:head
->
+<svelte:head>
+	<title>Sauna Studio — スタッフ向け案内</title><meta name="robots" content="noindex, nofollow" />
+</svelte:head>
 <div class:dark class="app-shell min-h-screen bg-background text-foreground">
 	<a href="#main" class="skip-link">本文へ移動</a>
 	<header class="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
@@ -24,11 +21,12 @@
 			size="icon"
 			aria-label={dark ? 'ライトテーマに切り替え' : 'ダークテーマに切り替え'}
 			onclick={() => (dark = !dark)}
-			>{#if dark}<Sun aria-hidden="true" class="size-4" />{:else}<Moon
+		>
+			{#if dark}<Sun aria-hidden="true" class="size-4" />{:else}<Moon
 					aria-hidden="true"
 					class="size-4"
-				/>{/if}</Button
-		>
+				/>{/if}
+		</Button>
 	</header>
 	<main id="main" class="mx-auto max-w-5xl px-6 py-14">
 		<Badge variant="secondary">スタッフ向け</Badge>
@@ -39,22 +37,22 @@
 			スタッフ用画面は現在準備中です。このページには予約・顧客・シフトのデータは表示されず、管理操作もできません。
 		</p>
 		<div class="mt-8 flex items-center gap-3">
-			<Button href={resolve('/auth')}
-				><LockKeyhole aria-hidden="true" class="size-4" /> Passkeyでログイン</Button
-			>
+			<Button href={resolve('/auth')}>
+				<LockKeyhole aria-hidden="true" class="size-4" /> Passkeyでログイン
+			</Button>
 		</div>
 		<p class="mt-3 text-sm text-muted-foreground">
 			Passkeyログインを利用できます。社員の所属確認と施設ごとの管理権限は準備中です。
 		</p>
 		<section class="mt-14 grid gap-4 md:grid-cols-3" aria-label="今後提供予定の機能">
 			{#each [{ title: '予約', icon: CalendarDays }, { title: '設備', icon: Tent }, { title: 'シフト', icon: Clock }] as item (item.title)}
-				<Card.Root class="shadow-none"
-					><Card.Header
-						><item.icon aria-hidden="true" class="mb-3 size-6 text-primary" /><Card.Title
-							>{item.title}</Card.Title
-						><Card.Description>提供準備中</Card.Description></Card.Header
-					></Card.Root
-				>
+				<Card.Root class="shadow-none">
+					<Card.Header>
+						<item.icon aria-hidden="true" class="mb-3 size-6 text-primary" /><Card.Title>
+							{item.title}
+						</Card.Title><Card.Description>提供準備中</Card.Description>
+					</Card.Header>
+				</Card.Root>
 			{/each}
 		</section>
 	</main>

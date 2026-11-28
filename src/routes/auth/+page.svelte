@@ -70,21 +70,20 @@
 	}
 </script>
 
-<svelte:head
-	><title>スタッフ用Passkeyログイン | Sauna Studio</title><meta
-		name="robots"
-		content="noindex"
-	/></svelte:head
->
+<svelte:head>
+	<title>スタッフ用Passkeyログイン | Sauna Studio</title><meta name="robots" content="noindex" />
+</svelte:head>
 <main class="min-h-screen bg-background px-5 py-12 text-foreground">
 	<div class="mx-auto max-w-xl space-y-6">
 		<a class="text-sm underline" href={resolve('/')}>ホームに戻る</a>
-		<Card.Root
-			><Card.Header
-				><Card.Title><h1 class="text-2xl font-semibold">スタッフ用Passkeyログイン</h1></Card.Title
-				><Card.Description>社員用アカウントのPasskeyでログインします。</Card.Description
-				></Card.Header
-			>
+		<Card.Root>
+			<Card.Header>
+				<Card.Title>
+					<h1 class="text-2xl font-semibold">スタッフ用Passkeyログイン</h1>
+				</Card.Title><Card.Description>
+					社員用アカウントのPasskeyでログインします。
+				</Card.Description>
+			</Card.Header>
 			<Card.Content class="space-y-5">
 				<p data-testid="session-status" aria-live="polite">
 					{!ready
@@ -110,14 +109,14 @@
 						}}
 					/>
 					<Button disabled={busy} onclick={() => signOut(false)}>ログアウト</Button>
-					<Button variant="outline" disabled={busy} onclick={() => signOut(true)}
-						>すべてのセッションからログアウト</Button
-					>
+					<Button variant="outline" disabled={busy} onclick={() => signOut(true)}>
+						すべてのセッションからログアウト
+					</Button>
 				{:else}
 					<div class="flex flex-wrap gap-3">
-						<Button disabled={!ready || !supported || busy} onclick={() => signIn(false)}
-							>Passkeyでログイン</Button
-						>
+						<Button disabled={!ready || !supported || busy} onclick={() => signIn(false)}>
+							Passkeyでログイン
+						</Button>
 					</div>
 				{/if}
 				<p role="status" class="text-sm">{message}</p>

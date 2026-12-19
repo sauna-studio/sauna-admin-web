@@ -164,6 +164,13 @@
 	--input: #74808d;
 	--ring: #ff6619;
 }
+@media (hover: hover) {
+	[data-slot='button'].bg-primary:hover {
+		background-color: var(--primary);
+		text-decoration: underline;
+		text-underline-offset: 0.25em;
+	}
+}
 .skip-link {
 	position: absolute;
 	top: -100px;

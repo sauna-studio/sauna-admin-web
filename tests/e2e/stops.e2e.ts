@@ -488,7 +488,7 @@ test('further stops are appended and a double click registers once', async ({ pa
 });
 
 test('no page can be framed', async ({ request }) => {
-	for (const path of ['/', '/auth', '/stops', '/prices']) {
+	for (const path of ['/', '/auth', '/stops', '/prices', '/schedule']) {
 		const headers = (await request.get(path)).headers();
 		expect(headers['x-frame-options']).toBe('DENY');
 		expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");

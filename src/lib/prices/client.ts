@@ -1,24 +1,15 @@
 import { staffClient, StaffFailure } from '#lib/staff/client.js';
-import {
-	priceChangePageSchema,
-	priceSchema,
-	productListSchema,
-	type Price,
-	type Product
-} from './schemas.js';
+import { priceChangePageSchema, priceSchema, type Price } from './schemas.js';
 
 export function pricesClient(csrfToken: string, signal: AbortSignal) {
-	const { api, header, change, read, facilities } = staffClient('prices', csrfToken, signal);
+	const { api, header, change, read, facilities, products } = staffClient(
+		'prices',
+		csrfToken,
+		signal
+	);
 	return {
 		facilities,
-		/** The API lists at most 100 products and cannot continue from there. */
-		products: async (facilityID: string): Promise<Product[]> =>
-			read(
-				await api.GET('/staff/facilities/{facilityID}/products', {
-					params: { path: { facilityID }, header, query: { limit: 100 } }
-				}),
-				productListSchema
-			).products,
+		products,
 		price: async (facilityID: string, productID: string): Promise<Price> =>
 			read(
 				await api.GET('/staff/facilities/{facilityID}/products/{productID}/price', {

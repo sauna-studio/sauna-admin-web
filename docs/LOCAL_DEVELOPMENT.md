@@ -42,7 +42,7 @@ OpenAPI snapshots come from sauna-api/Sources/SaunaAPIContract/openapi.yaml. Reg
 
 ## Scope and review gates
 
-Customers can register and then sign in using a signed assertion; registration alone creates no session. Staff UI denies anonymous enrollment; authenticated users may manage only their own Passkeys. Members of a facility can also use the [equipment stops](#equipment-stops) and [product prices](#product-prices). Workspace membership checks, booking management and payment remain unimplemented. Authentication does not unlock those operations. In-memory session metadata is cleared on expiry.
+Customers can register and then sign in using a signed assertion; registration alone creates no session. Staff UI denies anonymous enrollment; authenticated users may manage only their own Passkeys. Members of a facility can also use the [equipment stops](#equipment-stops), [product prices](#product-prices) and [opening days](#opening-days-and-sales-rules). Workspace membership checks, booking management and payment remain unimplemented. Authentication does not unlock those operations. In-memory session metadata is cleared on expiry.
 
 See LOCAL_VALIDATION.md for actual local test evidence, including three successful real-browser repetitions per profile. Mobile Playwright means Chromium viewport emulation, not Safari/iOS validation. Safari MCP is not connected, and real platform authenticators remain unverified. Production deployment and external API authorization have not been performed.
 
@@ -72,7 +72,17 @@ Browser tests use synthetic replies. To try the real API, use a disposable datab
 - A price of zero needs an extra look, because a booking with a total of zero cannot start checkout or be confirmed.
 - The API lists at most 100 products per facility. The page says so when the list is full.
 
-Both staff screens share the session and facility handling in `src/lib/staff` and the request checks in `src/lib/server/staff-proxy.ts`. Each has its own proxy path and route list, so one screen cannot reach the operations of the other.
+## Opening days and sales rules
+
+`/schedule` lets the owners and managers of a facility set the slot length of a sauna, the check-in and check-out times of an overnight tent, and the opening hours of each day. Staff can read them and their history. The rules are in [ADR-0057](https://github.com/sauna-studio/sauna-docs/blob/main/docs/adr/0057-product-schedule-changes.md) and the [API guide](https://github.com/sauna-studio/sauna-api/blob/main/docs/LOCAL_PRODUCT_CATALOG.md#営業日と販売規則の変更と履歴).
+
+- A person picks a period of up to 366 days and the weekdays in it. The page reads the current values of that period and sends only the days that differ. The confirmation lists them. Weekly patterns are not stored, and public holidays need their own change.
+- The rule and the days can change in one request. A product without conditions cannot get a rule. The API refuses that, and the page names it as a possible cause.
+- Closing at 0:00 means the end of the day (24:00). All dates and times are in Japan time.
+- Existing holds, reservations and payments stay. After a change the page says how many holds, reservations and staff allocations overlap the changed days. It does not list or cancel them.
+- Conflicts and lost replies work as on the price page. After a conflict only the fields that the person edited keep their input.
+
+`/prices` and `/schedule` share the product selection and the change flow in `src/lib/staff/product-page.svelte.ts`. All staff screens share the session and facility handling in `src/lib/staff` and the request checks in `src/lib/server/staff-proxy.ts`. Each has its own proxy path and route list, so one screen cannot reach the operations of another.
 
 ## Passkey management
 

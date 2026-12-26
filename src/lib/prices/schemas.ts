@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { components } from '#lib/api/schema.js';
-import { guid, instant } from '#lib/staff/schemas.js';
+import { instant, revision } from '#lib/staff/schemas.js';
 
 type Schemas = components['schemas'];
 export const maximumMinor = 1_000_000_000n;
@@ -10,11 +10,6 @@ const minor = z
 	.regex(/^(0|[1-9][0-9]{0,18})$/)
 	.refine((value) => BigInt(value) <= maximumStored);
 const currency = z.string().regex(/^[A-Z]{3}$/);
-const revision = z.int().min(0).max(2_147_483_647);
-
-export const productListSchema = z.strictObject({
-	products: z.array(z.strictObject({ id: guid, name: z.string().min(1) })).max(100)
-}) satisfies z.ZodType<Schemas['LocalFacilityProducts']>;
 
 export const priceSchema = z
 	.strictObject({
@@ -49,6 +44,5 @@ export const priceChangePageSchema = z.strictObject({
 	next: revision.min(1).optional()
 }) satisfies z.ZodType<Schemas['ProductPriceChangePage']>;
 
-export type Product = z.infer<typeof productListSchema>['products'][number];
 export type Price = z.infer<typeof priceSchema>;
 export type PriceChange = z.infer<typeof priceChangePageSchema>['changes'][number];

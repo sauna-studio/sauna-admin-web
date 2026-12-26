@@ -42,11 +42,25 @@ OpenAPI snapshots come from sauna-api/Sources/SaunaAPIContract/openapi.yaml. Reg
 
 ## Scope and review gates
 
-Customers can register and then sign in using a signed assertion; registration alone creates no session. Staff UI denies anonymous enrollment; authenticated users may manage only their own Passkeys. Workspace membership, facility management authorization, booking and payment remain unimplemented. Authentication does not unlock those operations. In-memory session metadata is cleared on expiry.
+Customers can register and then sign in using a signed assertion; registration alone creates no session. Staff UI denies anonymous enrollment; authenticated users may manage only their own Passkeys. Members of a facility can also use the [equipment stops](#equipment-stops). Workspace membership checks, booking management and payment remain unimplemented. Authentication does not unlock those operations. In-memory session metadata is cleared on expiry.
 
 See LOCAL_VALIDATION.md for actual local test evidence, including three successful real-browser repetitions per profile. Mobile Playwright means Chromium viewport emulation, not Safari/iOS validation. Safari MCP is not connected, and real platform authenticators remain unverified. Production deployment and external API authorization have not been performed.
 
 Use branches and PRs. Review results must match the latest commit. Resolve findings, reply to review threads, and request a fresh `@codex review`; merge only after Codex reports no findings, all threads are resolved, and required CI succeeds. Review failures or usage limits are not a clean review.
+
+## Equipment stops
+
+`/stops` lets the owners and managers of a facility stop new bookings for one resource or the whole facility. Staff can read the stops and the affected bookings. The rules are in [ADR-0055](https://github.com/sauna-studio/sauna-docs/blob/main/docs/adr/0055-inventory-block-management.md) and the [API guide](https://github.com/sauna-studio/sauna-api/blob/main/docs/LOCAL_FACILITY_HTTP.md#設備停止と影響する予約).
+
+- The page loads the signed-in person's facilities. A single facility opens directly. The role only decides which controls appear. The API checks every request.
+- Registration takes two steps and neither scope is preselected. All times are entered and shown in Japan time, whatever the device uses.
+- The conditions and one random key are fixed at the confirmation step. If the reply is lost, the page keeps both and sends them again only on request. The key exists only in memory. After a reload, check the list before registering again.
+- Registering changes no reservation. The affected list can still show a booking as confirmed after the customer cancelled it.
+- The page checks the session before each operation and before it shows the result. It also checks when the tab is shown again. It clears the data when the session ends or changes, and the form when the facility changes.
+
+The staff proxy at `/stops/api` forwards only the facility and resource lists and the four stop operations to the fixed API. It checks the origin, Fetch Metadata, a single staff cookie, the CSRF token, the key, the query and the body, and validates every reply.
+
+Browser tests use synthetic replies. To try the real API, use a disposable database with synthetic memberships and sessions. No page or API assigns a membership.
 
 ## Passkey management
 

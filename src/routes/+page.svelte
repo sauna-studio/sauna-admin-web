@@ -34,18 +34,21 @@
 			施設を支える、<br />ひとつの場所。
 		</h1>
 		<p class="mt-6 max-w-xl text-base leading-8 text-muted-foreground">
-			スタッフ用画面は現在準備中です。このページには予約・顧客・シフトのデータは表示されず、管理操作もできません。
+			整備や天候による設備の停止を登録・解除できます。予約とシフトの管理は準備中です。
 		</p>
 		<div class="mt-8 flex items-center gap-3">
 			<Button href={resolve('/auth')}>
 				<LockKeyhole aria-hidden="true" class="size-4" /> Passkeyでログイン
 			</Button>
+			<Button variant="outline" href={resolve('/stops')}>
+				<Tent aria-hidden="true" class="size-4" /> 設備の停止
+			</Button>
 		</div>
 		<p class="mt-3 text-sm text-muted-foreground">
-			Passkeyログインを利用できます。社員の所属確認と施設ごとの管理権限は準備中です。
+			設備の停止にはログインと施設への所属が必要です。Google Workspaceの在籍は確認していません。
 		</p>
-		<section class="mt-14 grid gap-4 md:grid-cols-3" aria-label="今後提供予定の機能">
-			{#each [{ title: '予約', icon: CalendarDays }, { title: '設備', icon: Tent }, { title: 'シフト', icon: Clock }] as item (item.title)}
+		<section class="mt-14 grid gap-4 md:grid-cols-2" aria-label="今後提供予定の機能">
+			{#each [{ title: '予約', icon: CalendarDays }, { title: 'シフト', icon: Clock }] as item (item.title)}
 				<Card.Root class="shadow-none">
 					<Card.Header>
 						<item.icon aria-hidden="true" class="mb-3 size-6 text-primary" /><Card.Title>

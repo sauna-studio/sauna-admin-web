@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * beginPasskeyRegistration
-         * @description Local-only origin policy. Registration does not issue a session. Session issuance requires a valid signed assertion with user verification. The exact Origin selects the customer/staff host cookie. Flow cookies bind ceremonies.
+         * @description Local-only origin policy. Registration does not issue a session. Session issuance requires a valid signed assertion with user verification. The exact Origin selects the customer/staff host cookie. Flow cookies bind ceremonies. With authentication enabled, registration and sign-in share a per-profile limit of 240 requests in a 60-second window across servers using the same database. Failed attempts count. Local limits still apply. A full window returns 429 and an unavailable shared check returns 503.
          */
         post: operations["beginPasskeyRegistration"];
         delete?: never;
@@ -75,7 +75,7 @@ export interface paths {
         put?: never;
         /**
          * finishPasskeyRegistration
-         * @description Local-only origin policy. Registration does not issue a session. Session issuance requires a valid signed assertion with user verification. The exact Origin selects the customer/staff host cookie. Flow cookies bind ceremonies.
+         * @description Local-only origin policy. Registration does not issue a session. Session issuance requires a valid signed assertion with user verification. The exact Origin selects the customer/staff host cookie. Flow cookies bind ceremonies. With authentication enabled, registration and sign-in share a per-profile limit of 240 requests in a 60-second window across servers using the same database. Failed attempts count. Local limits still apply. A full window returns 429 and an unavailable shared check returns 503.
          */
         post: operations["finishPasskeyRegistration"];
         delete?: never;
@@ -95,7 +95,7 @@ export interface paths {
         put?: never;
         /**
          * beginPasskeyAuthentication
-         * @description Local-only origin policy. Registration does not issue a session. Session issuance requires a valid signed assertion with user verification. The exact Origin selects the customer/staff host cookie. Flow cookies bind ceremonies.
+         * @description Local-only origin policy. Registration does not issue a session. Session issuance requires a valid signed assertion with user verification. The exact Origin selects the customer/staff host cookie. Flow cookies bind ceremonies. With authentication enabled, registration and sign-in share a per-profile limit of 240 requests in a 60-second window across servers using the same database. Failed attempts count. Local limits still apply. A full window returns 429 and an unavailable shared check returns 503.
          */
         post: operations["beginPasskeyAuthentication"];
         delete?: never;
@@ -115,7 +115,7 @@ export interface paths {
         put?: never;
         /**
          * finishPasskeyAuthentication
-         * @description Local-only origin policy. Registration does not issue a session. Session issuance requires a valid signed assertion with user verification. The exact Origin selects the customer/staff host cookie. Flow cookies bind ceremonies.
+         * @description Local-only origin policy. Registration does not issue a session. Session issuance requires a valid signed assertion with user verification. The exact Origin selects the customer/staff host cookie. Flow cookies bind ceremonies. With authentication enabled, registration and sign-in share a per-profile limit of 240 requests in a 60-second window across servers using the same database. Failed attempts count. Local limits still apply. A full window returns 429 and an unavailable shared check returns 503.
          */
         post: operations["finishPasskeyAuthentication"];
         delete?: never;
@@ -304,10 +304,908 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/facilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the facilities the signed-in person belongs to
+         * @description Only the person's own active memberships. An empty list means that no facility is assigned. The role is a hint for the interface. Every operation checks it again. Does not verify Workspace employment. Pass next as after to continue. Unknown and duplicate query parameters and an Idempotency-Key are rejected.
+         */
+        get: operations["staffListFacilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/inventory-resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the equipment of a facility
+         * @description Owners, managers and staff may read. Includes disabled equipment. Unknown and foreign facilities share a fixed 404. Pass next as after to continue. Unknown and duplicate query parameters and an Idempotency-Key are rejected.
+         */
+        get: operations["staffListResources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List products visible to a local fixture staff membership
+         * @description Local-only authenticated staff-origin projection. Does not verify Workspace employment or expose a public customer catalog.
+         */
+        get: operations["staffListProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/products/{productID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a facility-scoped local staff product
+         * @description Local-only fixture membership authorization, not Workspace employment verification. Denied and missing resources share a fixed 404. Concurrent revocation follows READ COMMITTED statement snapshot semantics.
+         */
+        get: operations["staffGetProduct"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename a facility-scoped local staff product
+         * @description Local-only fixture membership authorization, not Workspace employment verification. Denied and missing resources share a fixed 404. Concurrent revocation follows READ COMMITTED statement snapshot semantics.
+         */
+        patch: operations["staffRenameProduct"];
+        trace?: never;
+    };
+    "/facilities/{facilityID}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getPublishedProducts
+         * @description Configured product conditions only. No inventory availability, binding price, operating calendar, or facility closure policy is implied. Anonymous reads return only published products with configured valid conditions; staff reads require current facility membership and session. Technical integer bounds are not facility business defaults.
+         */
+        get: operations["getPublishedProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facilityID}/products/{productID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getPublishedProduct
+         * @description Configured product conditions only. No inventory availability, binding price, operating calendar, or facility closure policy is implied. Anonymous reads return only published products with configured valid conditions; staff reads require current facility membership and session. Technical integer bounds are not facility business defaults.
+         */
+        get: operations["getPublishedProduct"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facilityID}/products/{productID}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check remaining inventory for one published product
+         * @description Search the entire interval from startsAt (inclusive) to endsAt (exclusive). Both timestamps must use UTC whole minutes in YYYY-MM-DDTHH:mm:00Z form. The end must follow the start by at most 366 days. Business days use Asia/Tokyo. The party size applies to the product's guest limit and to shared seat demand. A search does not hold inventory or guarantee a reservation.
+         */
+        get: operations["getProductAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/offerings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * staffListOfferings
+         * @description Configured product conditions only. No inventory availability, binding price, operating calendar, or facility closure policy is implied. Anonymous reads return only published products with configured valid conditions; staff reads require current facility membership and session. Technical integer bounds are not facility business defaults.
+         */
+        get: operations["staffListOfferings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/products/{productID}/offering": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * staffGetOffering
+         * @description Configured product conditions only. No inventory availability, binding price, operating calendar, or facility closure policy is implied. Anonymous reads return only published products with configured valid conditions; staff reads require current facility membership and session. Technical integer bounds are not facility business defaults.
+         */
+        get: operations["staffGetOffering"];
+        /**
+         * staffSetOffering
+         * @description Configured product conditions only. No inventory availability, binding price, operating calendar, or facility closure policy is implied. Anonymous reads return only published products with configured valid conditions; staff reads require current facility membership and session. Technical integer bounds are not facility business defaults.
+         */
+        put: operations["staffSetOffering"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/inventory-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List stops that overlap a period
+         * @description Includes released stops. Owners, managers and staff may read. Results are ordered by start. Pass next as after to continue. Unknown, foreign and unreadable resources share a fixed 404. Unknown and duplicate query parameters and an Idempotency-Key are rejected.
+         */
+        get: operations["staffListInventoryBlocks"];
+        put?: never;
+        /**
+         * Stop new bookings for one resource or the whole facility
+         * @description Owners and managers only. Existing holds and reservations are not changed. Review them with the affected bookings. The end must be in the future. An emergency may already have started. The start must not precede the year 2000. Keep one Idempotency-Key per stop. A retry with the same conditions returns the original, even after its release or end. Query parameters and unknown or duplicate JSON keys are rejected.
+         */
+        post: operations["staffRegisterInventoryBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/inventory-blocks/{blockID}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a stop
+         * @description Owners and managers only. Other stops for the same period stay in force. Releasing again returns the first release. A release cannot be undone. Register a new stop instead. Query parameters, request bodies and an Idempotency-Key are rejected.
+         */
+        post: operations["staffReleaseInventoryBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/inventory-blocks/{blockID}/affected-bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List unfinished allocations that overlap a stop
+         * @description Grouped by hold, without names or contact details. A reservation stays confirmed here after the customer cancelled it, until its inventory is released. Do not contact customers or refund them from this list alone. The order carries no meaning. Pass next as after to continue. Unknown and duplicate query parameters and an Idempotency-Key are rejected.
+         */
+        get: operations["staffListAffectedBookings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facilityID}/cart-quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Price a cart for the signed-in customer
+         * @description One facility and party size apply to all items. Use the same Tokyo business date, with later visits permitted during an overnight stay. Each interval uses whole UTC minutes, includes its start and excludes its end, and spans at most 366 days. Specify zero tents for a sauna or a positive tent count for a tent product. Prices, units, totals and the lifetime are determined by the server. The default quote lifetime is ten minutes, capped at the earliest start. Unexpected or repeated JSON keys and query parameters are rejected.
+         */
+        post: operations["createCartQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facilityID}/cart-quotes/{quoteID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Revalidate the signed-in customer's cart quote
+         * @description Recheck prices, sales conditions and availability without extending the original expiry. A missing, expired, invalidated or inaccessible quote returns the same 404 response. Query parameters and a request body are not accepted.
+         */
+        get: operations["getCartQuote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facilityID}/inventory-holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hold all items in a customer quote together
+         * @description Present a single Idempotency-Key UUID. Retry the same quote with the same key to retrieve the active hold without extending its expiry. A different quote cannot reuse that customer's key within the facility. Each customer may have only one active or pending-payment hold per facility. The default hold lifetime is fifteen minutes from allocation, capped at the earliest start. The server controls expiry and rechecks the quote before allocation. A hold does not confirm a reservation or collect payment. At most 256 individual seats or whole resources may be allocated per hold. Query parameters and unknown or duplicate JSON keys are rejected.
+         */
+        post: operations["createInventoryHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facilityID}/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the customer's reservations in one facility
+         * @description With scope=before_checkout, only reservations with an owned hold, payment not started and no checkout attempt are in scope. A deadline that has passed is displayed as expired even before the release worker runs. With scope=history, reservations after checkout, confirmation, cancellation or refund are also in scope, using a separate response shape. It needs the facility's dedicated connection and returns 503 without one. It never falls back to the narrower scope. Actions are guidance for this moment. Each operation checks the customer, deadline, amounts and allocation again. Reading does not release inventory, contact the payment provider or change a booking. Newest first by creation time and ID. Use nextBefore for the following page.
+         */
+        get: operations["listCustomerReservations"];
+        put?: never;
+        /**
+         * Create one pending reservation for the customer's entire hold
+         * @description The hold identifies the request. Retrying an active, unpaid reservation before payment starts returns the same reservation, prices and original hold deadline. The server uses the prices verified at allocation even if the quote has since expired. This operation cannot start payment or confirm a reservation. Query parameters and unknown or duplicate JSON keys are rejected.
+         */
+        post: operations["createReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facilityID}/reservations/{reservationID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an owned reservation and its saved line items
+         * @description With scope=before_checkout, only reservations with an owned hold, payment not started and no checkout attempt are in scope. A deadline that has passed is displayed as expired even before the release worker runs. With scope=history, reservations after checkout, confirmation, cancellation or refund are also in scope, using a separate response shape. It needs the facility's dedicated connection and returns 503 without one. It never falls back to the narrower scope. Actions are guidance for this moment. Each operation checks the customer, deadline, amounts and allocation again. Reading does not release inventory, contact the payment provider or change a booking. Saved names, periods, quantities and prices in the original order.
+         */
+        get: operations["getCustomerReservation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facilityID}/reservation-cancellations/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the cost of cancelling a whole confirmed booking
+         * @description No amount is reserved and no application is created. The earliest visit includes zero-price lines. The 24-hour rule includes the exact boundary. A manual decision, an existing cancellation, use already started or an inconsistent booking can prevent a new preview. Requires the customer's session and CSRF token. Do not log identifiers or amounts. Reject query parameters and unknown or duplicate JSON keys. The executable returns 503 without a configured cancellation connection.
+         */
+        post: operations["previewReservationCancellation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facilityID}/reservation-cancellations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a whole cancellation on the terms the customer confirmed
+         * @description Keep one random UUID v4 per application. The server recomputes the cost after waiting for locks and requires the confirmed currency and both amounts to match. An existing application with the same key and terms returns its original receipt. After a lost reply look up the original key. Never automatically submit another request, even with the same key. Requires the customer's session and CSRF token. Do not log identifiers or amounts. Reject query parameters and unknown or duplicate JSON keys. The executable returns 503 without a configured cancellation connection.
+         */
+        post: operations["requestReservationCancellation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facilityID}/reservation-cancellations/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look up a previous cancellation acceptance without submitting again
+         * @description Use the original application key, including after the refund window has passed or inventory has been released. No matching receipt does not prove rollback. This operation cannot create or change a cancellation. Requires the customer's session and CSRF token. Do not log identifiers or amounts. Reject query parameters and unknown or duplicate JSON keys. The executable returns 503 without a configured cancellation connection.
+         */
+        post: operations["getReservationCancellationReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facilityID}/checkout-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start or resume checkout for one pending reservation
+         * @description The server selects the amount and currency from the reservation and reuses the same payment attempt on retries. The expiresAt field is the original hold deadline. The hosted page may have a separate lifetime. Receiving a link or returning from checkout cannot confirm payment. Do not log or cache the link. Query parameters and unknown or duplicate JSON keys are rejected. The executable returns 503 while a payment gateway is unavailable.
+         */
+        post: operations["createCheckoutSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/stripe/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a signed Stripe test Checkout event
+         * @description Accept one Stripe-Signature field and the original UTF-8 JSON bytes, up to 65536 bytes. Reject query parameters, encoded bodies and duplicate keys. Verify the delivery timestamp within 300 seconds of receiving the body. Only single-account test events for the configured API version are supported. No browser session is used. An acknowledgement covers a committed receipt or a matching redelivery. It cannot confirm a reservation or authorize a refund. The executable returns 503 while the endpoint is unconfigured.
+         */
+        post: operations["receiveStripeCheckoutEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/facilities/{facilityID}/inventory-holds/{holdID}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a customer's entire hold before payment starts
+         * @description Release all inventory together and cancel the associated pending reservation, if any. Repeating a successful cancellation has no further effect. No request body or query parameters are accepted.
+         */
+        post: operations["cancelInventoryHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Test-mode snapshot of a Checkout Session. Both livemode values must be false. Events scoped to a connected account or organization are unsupported. A paid completion or asynchronous success requires a payment_intent ID. Expiration and asynchronous failure require an unpaid session. */
+        StripeCheckoutEvent: {
+            id: string;
+            /** @enum {string} */
+            object: "event";
+            /** @enum {string} */
+            type: "checkout.session.completed" | "checkout.session.async_payment_succeeded" | "checkout.session.async_payment_failed" | "checkout.session.expired";
+            /** @enum {string} */
+            api_version: "2026-12-16.endive";
+            /** @enum {boolean} */
+            livemode: false;
+            data: {
+                object: {
+                    id: string;
+                    /** @enum {string} */
+                    object: "checkout.session";
+                    /** @enum {string} */
+                    mode: "payment";
+                    /** @enum {string} */
+                    status: "complete" | "expired";
+                    /** @enum {string} */
+                    payment_status: "paid" | "unpaid";
+                    /**
+                     * Format: int64
+                     * @description Positive minor units written as decimal digits without fraction or exponent.
+                     */
+                    amount_total: number;
+                    currency: string;
+                    payment_intent?: string | null;
+                    /** @enum {boolean} */
+                    livemode: false;
+                };
+            };
+        };
+        CheckoutSessionRequest: {
+            /** Format: uuid */
+            reservationID: string;
+        };
+        CheckoutSessionResponse: {
+            /** Format: uuid */
+            reservationID: string;
+            checkoutURL: string;
+            expiresAt: components["schemas"]["InventoryHoldTimestamp"];
+        };
+        /**
+         * Format: uuid
+         * @description Random UUID v4 identifying one cancellation application across facilities.
+         */
+        CancellationRequestID: string;
+        CancellationPreviewRequest: {
+            /** Format: uuid */
+            reservationID: string;
+        };
+        /** @description Confirmed costs in minor units. Exactly one of feeMinor and refundMinor must be positive. */
+        CancellationRequest: {
+            /** Format: uuid */
+            reservationID: string;
+            currency: string;
+            feeMinor: components["schemas"]["CartAmountMinor"];
+            refundMinor: components["schemas"]["CartAmountMinor"];
+        };
+        CancellationReceiptRequest: {
+            /** Format: uuid */
+            reservationID: string;
+            requestID: components["schemas"]["CancellationRequestID"];
+        };
+        CancellationPreview: {
+            currency: string;
+            feeMinor: components["schemas"]["CartAmountMinor"];
+            refundMinor: components["schemas"]["CartAmountMinor"];
+            /**
+             * @description Full refund before the start or at least 86400 seconds before it, respectively.
+             * @enum {string}
+             */
+            customerRule: "before_start" | "at_least_24_hours_before";
+            firstUseAt: components["schemas"]["AvailabilityMinute"];
+        };
+        CancellationReceipt: {
+            currency: string;
+            feeMinor: components["schemas"]["CartAmountMinor"];
+            refundMinor: components["schemas"]["CartAmountMinor"];
+            /** @description UTC time of acceptance with six fractional digits. This is not a refund timestamp. */
+            acceptedAt: string;
+        };
+        ReservationPage: {
+            reservations: components["schemas"]["ReservationSummary"][];
+            /** Format: uuid */
+            nextBefore?: string;
+        };
+        ReservationSummary: {
+            /** Format: uuid */
+            reservationID: string;
+            /** Format: uuid */
+            facilityID: string;
+            /** Format: uuid */
+            holdID: string;
+            /** @enum {string} */
+            status: "pending_payment" | "cancelled" | "expired";
+            /** @enum {string} */
+            paymentStatus: "not_started";
+            createdAt: components["schemas"]["InventoryHoldTimestamp"];
+            expiresAt: components["schemas"]["InventoryHoldTimestamp"];
+            currency: string;
+            totalMinor: components["schemas"]["CartAmountMinor"];
+        };
+        ReservationDetail: {
+            reservation: components["schemas"]["ReservationSummary"];
+            items: components["schemas"]["ReservationLine"][];
+        };
+        ReservationHistoryPage: {
+            scope: components["schemas"]["ReservationHistoryScope"];
+            reservations: components["schemas"]["ReservationHistoryEntry"][];
+            /** Format: uuid */
+            nextBefore?: string;
+        };
+        /**
+         * @description Distinguishes even an empty history page from a page of reservations before checkout.
+         * @enum {string}
+         */
+        ReservationHistoryScope: "history";
+        ReservationHistoryEntry: {
+            /** Format: uuid */
+            reservationID: string;
+            /** Format: uuid */
+            facilityID: string;
+            /** Format: uuid */
+            holdID: string;
+            /**
+             * @description processing means checkout or a refund is still being verified. awaiting_confirmation means payment arrived but the booking is not confirmed. under_review means the saved records do not support a more specific state.
+             * @enum {string}
+             */
+            status: "pending_payment" | "processing" | "awaiting_confirmation" | "confirmed" | "expired" | "cancelled" | "under_review";
+            /** @enum {string} */
+            paymentStatus: "not_started" | "checkout_started" | "processing" | "paid" | "expired" | "unknown";
+            /**
+             * @description A cancelled booking stays pending until the matching refund is verified.
+             * @enum {string}
+             */
+            refundStatus: "none" | "not_required" | "pending" | "succeeded" | "failed";
+            /** @description Staff must check the records. A verified refund can still be shown as succeeded. */
+            needsReview: boolean;
+            /** @description Operations available at the time of reading. Checkout is offered only with a configured gateway that accepts the saved amount, currency and deadline. Empty when needsReview is true. */
+            actions: ("start_checkout" | "resume_checkout" | "cancel_hold" | "preview_cancellation")[];
+            createdAt: components["schemas"]["InventoryHoldTimestamp"];
+            expiresAt: components["schemas"]["InventoryHoldTimestamp"];
+            currency: string;
+            totalMinor: components["schemas"]["CartAmountMinor"];
+        };
+        ReservationHistoryDetail: {
+            scope: components["schemas"]["ReservationHistoryScope"];
+            reservation: components["schemas"]["ReservationHistoryEntry"];
+            items: components["schemas"]["ReservationLine"][];
+        };
+        ReservationLine: {
+            /** Format: uuid */
+            productID: string;
+            productName: string;
+            startsAt: components["schemas"]["InventoryHoldTimestamp"];
+            endsAt: components["schemas"]["InventoryHoldTimestamp"];
+            /** @description Billing units saved at reservation creation. */
+            quantity: number;
+            unitPriceMinor: components["schemas"]["CartAmountMinor"];
+            totalMinor: components["schemas"]["CartAmountMinor"];
+        };
+        ReservationRequest: {
+            /** Format: uuid */
+            holdID: string;
+        };
+        PendingReservation: {
+            /** Format: uuid */
+            reservationID: string;
+            /** Format: uuid */
+            facilityID: string;
+            /** Format: uuid */
+            holdID: string;
+            /** @enum {string} */
+            status: "pending_payment";
+            /** @enum {string} */
+            paymentStatus: "not_started";
+            expiresAt: components["schemas"]["InventoryHoldTimestamp"];
+            currency: string;
+            totalMinor: components["schemas"]["CartAmountMinor"];
+        };
+        InventoryHoldRequest: {
+            /** Format: uuid */
+            quoteID: string;
+        };
+        InventoryHoldResponse: {
+            /** Format: uuid */
+            facilityID: string;
+            /** Format: uuid */
+            quoteID: string;
+            /** Format: uuid */
+            holdID: string;
+            createdAt: components["schemas"]["InventoryHoldTimestamp"];
+            expiresAt: components["schemas"]["InventoryHoldTimestamp"];
+        };
+        /** @description UTC whole second. The hold includes createdAt and excludes expiresAt. */
+        InventoryHoldTimestamp: string;
+        InventoryHoldConflict: {
+            /** @enum {string} */
+            type: "about:blank";
+            /** @enum {string} */
+            title: "Conflict";
+            /** @enum {integer} */
+            status: 409;
+        };
+        CartQuoteRequest: {
+            people: number;
+            items: components["schemas"]["CartQuoteItemRequest"][];
+        };
+        CartQuoteItemRequest: {
+            /** Format: uuid */
+            productID: string;
+            startsAt: components["schemas"]["AvailabilityMinute"];
+            endsAt: components["schemas"]["AvailabilityMinute"];
+            tents: number;
+        };
+        CartQuoteResponse: {
+            /** Format: uuid */
+            facilityID: string;
+            /** Format: uuid */
+            quoteID: string;
+            people: number;
+            issuedAt: components["schemas"]["CartQuoteTimestamp"];
+            expiresAt: components["schemas"]["CartQuoteTimestamp"];
+            currency: string;
+            totalMinor: components["schemas"]["CartAmountMinor"];
+            /** @constant */
+            guaranteed: false;
+            items: components["schemas"]["CartQuoteItem"][];
+        };
+        CartQuoteItem: {
+            /** Format: uuid */
+            productID: string;
+            kind: components["schemas"]["ProductKind"];
+            startsAt: components["schemas"]["AvailabilityMinute"];
+            endsAt: components["schemas"]["AvailabilityMinute"];
+            tents: number;
+            unitPriceMinor: components["schemas"]["CartAmountMinor"];
+            units: string;
+            totalMinor: components["schemas"]["CartAmountMinor"];
+        };
+        /** @description Nonnegative Int64 value in minor currency units, encoded as decimal digits for exact transport. */
+        CartAmountMinor: string;
+        /** @description UTC whole second. The quote is valid from issuedAt up to but excluding expiresAt. */
+        CartQuoteTimestamp: string;
+        /** @enum {string} */
+        ProductKind: "private_sauna" | "shared_sauna" | "day_tent" | "overnight_tent";
+        AvailabilityMinute: string;
+        StaffFacility: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            role: "owner" | "manager" | "staff";
+        };
+        StaffFacilityPage: {
+            facilities: components["schemas"]["StaffFacility"][];
+            /** Format: uuid */
+            next?: string;
+        };
+        FacilityResource: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "sauna" | "tent";
+            name: string;
+            capacity: number;
+            enabled: boolean;
+        };
+        FacilityResourcePage: {
+            resources: components["schemas"]["FacilityResource"][];
+            /** Format: uuid */
+            next?: string;
+        };
+        /** @description UTC time with six fractional digits. Stored times outside the years 1 to 9999 appear as the nearest of these limits. */
+        RecordedInstant: string;
+        /** @enum {string} */
+        InventoryBlockReason: "maintenance" | "flood" | "weather" | "other";
+        /** @enum {string} */
+        InventoryBlockScope: "resource" | "facility";
+        /** @description The scope is explicit so that a missing resourceID cannot close the whole facility. */
+        InventoryBlockRequest: {
+            scope: components["schemas"]["InventoryBlockScope"];
+            /**
+             * Format: uuid
+             * @description Required for the resource scope and rejected for the facility scope.
+             */
+            resourceID?: string;
+            startsAt: components["schemas"]["AvailabilityMinute"];
+            endsAt: components["schemas"]["AvailabilityMinute"];
+            reason: components["schemas"]["InventoryBlockReason"];
+        };
+        InventoryBlock: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            facilityID: string;
+            scope: components["schemas"]["InventoryBlockScope"];
+            /** Format: uuid */
+            resourceID?: string;
+            startsAt: components["schemas"]["RecordedInstant"];
+            endsAt: components["schemas"]["RecordedInstant"];
+            registration?: components["schemas"]["InventoryBlockRegistration"];
+            release?: components["schemas"]["InventoryBlockRelease"];
+        };
+        /** @description Missing when the stop was written without a record. */
+        InventoryBlockRegistration: {
+            reason: components["schemas"]["InventoryBlockReason"];
+            recordedAt: components["schemas"]["RecordedInstant"];
+        };
+        /** @description recordedAt is missing when the stop was released without a record. */
+        InventoryBlockRelease: {
+            releasedAt: components["schemas"]["RecordedInstant"];
+            recordedAt?: components["schemas"]["RecordedInstant"];
+        };
+        InventoryBlockPage: {
+            blocks: components["schemas"]["InventoryBlock"][];
+            /** Format: uuid */
+            next?: string;
+        };
+        AffectedBooking: {
+            /**
+             * Format: uuid
+             * @description The hold
+             */
+            id: string;
+            hold?: components["schemas"]["AffectedHold"];
+            reservation?: components["schemas"]["AffectedReservation"];
+            expiresAt?: components["schemas"]["RecordedInstant"];
+            /** @description The deadline has passed and the allocation only awaits cleanup. */
+            expired: boolean;
+            allocations: components["schemas"]["AffectedAllocation"][];
+        };
+        AffectedHold: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            state: "held" | "pending_payment" | "confirmed" | "expired" | "cancelled";
+        };
+        AffectedReservation: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "draft" | "pending_payment" | "confirmed" | "cancelled" | "expired";
+        };
+        AffectedAllocation: {
+            /** Format: uuid */
+            productID: string;
+            productKind: components["schemas"]["ProductKind"];
+            /** Format: uuid */
+            resourceID: string;
+            startsAt: components["schemas"]["RecordedInstant"];
+            endsAt: components["schemas"]["RecordedInstant"];
+            /** @description People for a shared sauna, otherwise 1. */
+            count: number;
+        };
+        AffectedBookingPage: {
+            bookings: components["schemas"]["AffectedBooking"][];
+            /** Format: uuid */
+            next?: string;
+        };
+        /** @enum {string} */
+        AvailabilityUnit: "seats" | "resources";
+        /**
+         * @description available means the requested party fits. sold_out means too few seats or no whole resources remain. closed covers intervals outside the sale schedule, missing rules or a facility closure. party_too_large means the party exceeds the product's guest limit.
+         * @enum {string}
+         */
+        AvailabilityStatus: "available" | "sold_out" | "closed" | "party_too_large";
+        ProductAvailability: {
+            remaining: number;
+            unit: components["schemas"]["AvailabilityUnit"];
+            status: components["schemas"]["AvailabilityStatus"];
+            /** @constant */
+            guaranteed: false;
+        };
+        ProductOffering: {
+            /** Format: uuid */
+            facilityID: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: components["schemas"]["ProductKind"];
+            capacity: number;
+            minimumDurationMinutes: number;
+            maximumDurationMinutes: number;
+            minimumNights: number;
+            maximumNights: number;
+            published: boolean;
+        };
+        ProductOfferings: {
+            products: components["schemas"]["ProductOffering"][];
+        };
+        ProductOfferingRequest: {
+            kind: components["schemas"]["ProductKind"];
+            capacity: number;
+            minimumDurationMinutes: number;
+            maximumDurationMinutes: number;
+            minimumNights: number;
+            maximumNights: number;
+            published: boolean;
+        };
+        LocalFacilityProduct: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        LocalFacilityProducts: {
+            products: components["schemas"]["LocalFacilityProduct"][];
+        };
+        LocalFacilityRename: {
+            name: string;
+        };
+        LocalFacilityProblem: {
+            /** @enum {string} */
+            type: "about:blank";
+            /** @enum {string} */
+            title: "Bad Request" | "Unauthorized" | "Forbidden" | "Not Found" | "Payload Too Large" | "Too Many Requests" | "Service Unavailable";
+            /** @enum {integer} */
+            status: 400 | 401 | 403 | 404 | 413 | 429 | 503;
+        };
         Health: {
             /**
              * @description A fixed liveness status; no dependency information is included.
@@ -375,6 +1273,69 @@ export interface components {
         };
     };
     responses: {
+        /** @description Fixed local facility error without resource existence or authentication details. */
+        LocalFacilityBadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["LocalFacilityProblem"];
+            };
+        };
+        /** @description Fixed local facility error without resource existence or authentication details. */
+        LocalFacilityUnauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["LocalFacilityProblem"];
+            };
+        };
+        /** @description Fixed local facility error without resource existence or authentication details. */
+        LocalFacilityForbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["LocalFacilityProblem"];
+            };
+        };
+        /** @description Fixed local facility error without resource existence or authentication details. */
+        LocalFacilityNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["LocalFacilityProblem"];
+            };
+        };
+        /** @description Fixed local facility error without resource existence or authentication details. */
+        LocalFacilityTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["LocalFacilityProblem"];
+            };
+        };
+        /** @description Fixed local facility error without resource existence or authentication details. */
+        LocalFacilityRateLimited: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["LocalFacilityProblem"];
+            };
+        };
+        /** @description Fixed local facility error without resource existence or authentication details. */
+        LocalFacilityUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["LocalFacilityProblem"];
+            };
+        };
         /** @description The service is temporarily unavailable; no internal details are returned. */
         ServiceUnavailable: {
             headers: {
@@ -1461,6 +2422,1016 @@ export interface operations {
                     "application/problem+json": components["schemas"]["AuthenticationProblem"];
                 };
             };
+        };
+    };
+    staffListFacilities: {
+        parameters: {
+            query?: {
+                limit?: number;
+                after?: string;
+            };
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of facilities, ordered by ID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffFacilityPage"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffListResources: {
+        parameters: {
+            query?: {
+                limit?: number;
+                after?: string;
+            };
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of equipment, ordered by ID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacilityResourcePage"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffListProducts: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active member's bounded product projection; an authorized empty facility returns an empty list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalFacilityProducts"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffGetProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Facility product projection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalFacilityProduct"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffRenameProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalFacilityRename"];
+            };
+        };
+        responses: {
+            /** @description Facility product projection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalFacilityProduct"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    getPublishedProducts: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["ProductKind"];
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded catalog projection; missing and draft public details share a fixed404. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOfferings"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    getPublishedProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded catalog projection; missing and draft public details share a fixed404. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOffering"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    getProductAvailability: {
+        parameters: {
+            query: {
+                startsAt: components["schemas"]["AvailabilityMinute"];
+                endsAt: components["schemas"]["AvailabilityMinute"];
+                people?: number;
+            };
+            header?: never;
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Remaining seats for shared sauna or whole resources for private sauna and tents. Shared seats still count when fewer than the requested party size remain. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductAvailability"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffListOfferings: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["ProductKind"];
+                limit?: number;
+                publication?: "draft" | "published";
+            };
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded catalog projection; missing and draft public details share a fixed404. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOfferings"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffGetOffering: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded catalog projection; missing and draft public details share a fixed404. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOffering"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffSetOffering: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductOfferingRequest"];
+            };
+        };
+        responses: {
+            /** @description Bounded catalog projection; missing and draft public details share a fixed404. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOffering"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffListInventoryBlocks: {
+        parameters: {
+            query: {
+                startsAt: components["schemas"]["AvailabilityMinute"];
+                endsAt: components["schemas"]["AvailabilityMinute"];
+                limit?: number;
+                after?: string;
+            };
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of stops. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryBlockPage"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffRegisterInventoryBlock: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryBlockRequest"];
+            };
+        };
+        responses: {
+            /** @description The registered stop, or the original for a retry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryBlock"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description The key was already used by another person or with other conditions. Nothing changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffReleaseInventoryBlock: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+                blockID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The released stop. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryBlock"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffListAffectedBookings: {
+        parameters: {
+            query?: {
+                limit?: number;
+                after?: string;
+            };
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+                blockID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of affected bookings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AffectedBookingPage"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    createCartQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5173";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CartQuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description An unexpired quote owned by the customer. Inventory is not held. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartQuoteResponse"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    getCartQuote: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5173";
+            };
+            path: {
+                facilityID: string;
+                quoteID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An unexpired quote owned by the customer. Inventory is not held. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartQuoteResponse"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    createInventoryHold: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5173";
+                "X-Sauna-CSRF": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryHoldRequest"];
+            };
+        };
+        responses: {
+            /** @description Active hold for all quote items. A retry returns the same hold and expiry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryHoldResponse"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description Inventory or idempotency conflict. No partial allocation is returned. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    listCustomerReservations: {
+        parameters: {
+            query: {
+                scope: "before_checkout" | "history";
+                limit?: number;
+                /** @description Last ID on the previous page. A missing or no longer eligible anchor returns 404. */
+                before?: string;
+            };
+            header: {
+                Origin: "http://localhost:5173";
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested snapshot for this customer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationPage"] | components["schemas"]["ReservationHistoryPage"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    createReservation: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5173";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReservationRequest"];
+            };
+        };
+        responses: {
+            /** @description Pending reservation for all items, including an eligible retry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingReservation"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description Hold no longer eligible for reservation. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    getCustomerReservation: {
+        parameters: {
+            query: {
+                scope: "before_checkout" | "history";
+            };
+            header: {
+                Origin: "http://localhost:5173";
+            };
+            path: {
+                facilityID: string;
+                reservationID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested snapshot for this customer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationDetail"] | components["schemas"]["ReservationHistoryDetail"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    previewReservationCancellation: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5173";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancellationPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The amount under the original customer policy at the current decision time. */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationPreview"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description A new cancellation amount is unavailable. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    requestReservationCancellation: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5173";
+                "X-Sauna-CSRF": string;
+                "Idempotency-Key": components["schemas"]["CancellationRequestID"];
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancellationRequest"];
+            };
+        };
+        responses: {
+            /** @description Original acceptance. The planned refund does not establish settlement or release. */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationReceipt"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description No acceptance confirmed for this key and these terms. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    getReservationCancellationReceipt: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5173";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancellationReceiptRequest"];
+            };
+        };
+        responses: {
+            /** @description Original acceptance. The planned refund does not establish settlement or release. */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationReceipt"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    createCheckoutSession: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5173";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Private hosted checkout link for this customer and reservation. */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutSessionResponse"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description Reservation, hold or saved order terms not eligible for checkout. No new attempt is started. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    receiveStripeCheckoutEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StripeCheckoutEvent"];
+            };
+        };
+        responses: {
+            /** @description Receipt committed or the same event already recorded. */
+            204: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Malformed delivery, invalid signature or unsupported event. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["LocalFacilityProblem"];
+                };
+            };
+            /** @description The raw body exceeds the delivery size limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["LocalFacilityProblem"];
+                };
+            };
+            /** @description Receipt unavailable, including a session still being saved or an unresolved conflict. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ServiceUnavailableProblem"];
+                };
+            };
+        };
+    };
+    cancelInventoryHold: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5173";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+                holdID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All allocations for this hold have been cancelled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description Hold no longer eligible for cancellation. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
         };
     };
 }

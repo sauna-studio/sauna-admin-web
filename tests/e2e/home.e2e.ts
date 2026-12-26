@@ -11,7 +11,7 @@ test('staff shell links to login without exposing management data', async ({ pag
 	);
 	await expect(
 		page.getByText(
-			'スタッフ用画面は現在準備中です。このページには予約・顧客・シフトのデータは表示されず、管理操作もできません。'
+			'整備や天候による設備の停止を登録・解除できます。予約とシフトの管理は準備中です。'
 		)
 	).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(

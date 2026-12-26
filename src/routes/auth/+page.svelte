@@ -108,6 +108,7 @@
 							message = 'セッションが失効または変更されました。再度ログインしてください。';
 						}}
 					/>
+					<Button variant="outline" href={resolve('/stops')}>設備の停止</Button>
 					<Button disabled={busy} onclick={() => signOut(false)}>ログアウト</Button>
 					<Button variant="outline" disabled={busy} onclick={() => signOut(true)}>
 						すべてのセッションからログアウト
@@ -121,8 +122,8 @@
 				{/if}
 				<p role="status" class="text-sm">{message}</p>
 				<p class="text-sm text-muted-foreground">
-					社員のGoogle
-					Workspace所属確認と施設権限は未実装です。ログインしても予約・設備・社員の管理は利用できません。
+					ログインすると、所属する施設の設備の停止を扱えます。予約と社員の管理は準備中です。Google
+					Workspaceの在籍は確認していません。
 				</p>
 			</Card.Content>
 		</Card.Root>

@@ -1,10 +1,11 @@
-import { readSession, type AuthSession } from '#lib/auth/client.js';
-import { stopsClient, StopFailure } from './client.js';
+import { StaffFailure } from '#lib/staff/client.js';
+import type { Facility } from '#lib/staff/schemas.js';
+import { StaffPage } from '#lib/staff/staff-page.svelte.js';
+import { stopsClient } from './client.js';
 import { currentMinute, localMinute } from './labels.js';
 import {
 	stopRequestSchema,
 	type AffectedBooking,
-	type Facility,
 	type Resource,
 	type Stop,
 	type StopRequest
@@ -14,9 +15,6 @@ type Client = ReturnType<typeof stopsClient>;
 type Proposal = { key: string; request: StopRequest };
 type Affected = { stop: Stop; bookings: AffectedBooking[]; next?: string };
 
-const denied =
-	'この施設か対象が見つからないか、操作する権限がありません。所属や役割が変わった可能性があります。';
-const unread = '情報を取得できませんでした。時間をおいてもう一度お試しください。';
 const blank = () => ({
 	scope: '',
 	resourceID: '',
@@ -25,11 +23,8 @@ const blank = () => ({
 	reason: ''
 });
 
-export class Stops {
-	facilities = $state.raw<Facility[] | null>(null);
-	facility = $state.raw<Facility | null>(null);
-	/** The facility whose data was requested last, even if that failed. */
-	wanted = $state('');
+/** `uncertain` means that sending the same proposal again is safe. */
+export class Stops extends StaffPage<Client> {
 	resources = $state.raw<Resource[]>([]);
 	stops = $state.raw<Stop[]>([]);
 	next = $state.raw<string | undefined>();
@@ -37,196 +32,36 @@ export class Stops {
 	/** Belongs to one facility. It must never carry over to another one. */
 	draft = $state(blank());
 	proposal = $state.raw<Proposal | null>(null);
-	/** The registration was sent, but no answer arrived. Sending it again is safe. */
-	uncertain = $state(false);
 	releasing = $state.raw<Stop | null>(null);
-	busy = $state(false);
-	login = $state(false);
-	notice = $state('');
-	now = $state(0);
-	private owner: AuthSession | null = null;
-	private request = new AbortController();
 	private since = '';
-	/** A change is on its way and its result is unknown. */
-	private sent = false;
-	/** A change that the API confirmed during the current operation. */
-	private saved = '';
 
-	get canChange() {
-		return this.facility?.role === 'owner' || this.facility?.role === 'manager';
-	}
+	protected connect = stopsClient;
 
-	private closeFacility() {
-		this.facility = null;
-		this.wanted = '';
+	protected clear() {
 		this.resources = [];
 		this.stops = [];
 		this.next = undefined;
 		this.affected = null;
 		this.draft = blank();
 		this.proposal = null;
-		this.uncertain = false;
 		this.releasing = null;
 	}
 
-	reset(notice = '') {
-		this.request.abort();
-		this.closeFacility();
-		this.facilities = null;
-		this.owner = null;
-		this.sent = false;
-		this.saved = '';
-		this.busy = false;
-		this.login = false;
-		this.notice = notice;
-	}
-
-	private lost() {
-		const unresolved = this.sent || this.uncertain;
-		this.reset(
-			this.saved +
-				'ログインが必要です。もう一度ログインしてください。' +
-				(unresolved
-					? '送信した操作の結果は確認できていません。ログイン後に一覧で確認してください。'
-					: '')
-		);
-		this.login = true;
-	}
-
-	mount() {
-		const tick = () => {
-			this.now = Date.now();
-			if (this.owner && this.now >= this.owner.expiresAtUnixSeconds * 1000) this.lost();
-		};
-		// Browsers may restore this page after a logout elsewhere.
-		const restored = (event: PageTransitionEvent) => {
-			if (event.persisted) void this.start();
-		};
-		const shown = () => {
-			if (!document.hidden) void this.verify();
-		};
-		tick();
-		const timer = setInterval(tick, 1000);
-		window.addEventListener('pageshow', restored);
-		document.addEventListener('visibilitychange', shown);
-		void this.start();
-		return () => {
-			clearInterval(timer);
-			window.removeEventListener('pageshow', restored);
-			document.removeEventListener('visibilitychange', shown);
-			this.reset();
-		};
-	}
-
-	private async authorize(signal: AbortSignal) {
-		const session = await readSession(AbortSignal.any([signal, AbortSignal.timeout(12_000)]));
-		signal.throwIfAborted();
-		if (
-			!session ||
-			Date.now() >= session.expiresAtUnixSeconds * 1000 ||
-			(this.owner &&
-				(this.owner.userID !== session.userID || this.owner.csrfToken !== session.csrfToken))
-		)
-			throw new StopFailure(401);
-		this.owner = session;
-		return session;
-	}
-
-	/** Another tab may have signed out while this one was hidden. */
-	private async verify() {
-		const { signal } = this.request;
-		if (this.busy || !this.owner) return;
-		try {
-			await this.authorize(signal);
-		} catch (error) {
-			// An unreachable service says nothing about the session.
-			if (!signal.aborted && error instanceof StopFailure) this.lost();
-		}
-	}
-
-	private async run(work: (api: Client, signal: AbortSignal) => Promise<void>, unknown = unread) {
-		if (this.busy) return;
-		this.busy = true;
-		this.notice = '';
-		this.login = false;
-		this.request.abort();
-		this.request = new AbortController();
-		const { signal } = this.request;
-		try {
-			const { csrfToken } = await this.authorize(signal);
-			await work(
-				stopsClient(csrfToken, AbortSignal.any([signal, AbortSignal.timeout(15_000)])),
-				signal
-			);
-		} catch (error) {
-			if (signal.aborted) return;
-			const status = error instanceof StopFailure ? error.status : 0;
-			if (status === 401 || status === 403) this.lost();
-			else if (status === 404) {
-				// After a refused read, stop showing data that may no longer be read.
-				if (!this.sent && !this.uncertain) this.closeFacility();
-				this.notice = denied;
-			} else if (status === 429)
-				this.notice = '操作が集中しています。少し待ってから、もう一度お試しください。';
-			else this.notice = this.sent ? unknown : unread;
-		} finally {
-			if (!signal.aborted) {
-				this.now = Date.now();
-				this.sent = false;
-				this.saved = '';
-				this.busy = false;
-			}
-		}
-	}
-
-	start() {
-		this.reset();
-		return this.run(async (api, signal) => {
-			const facilities = await api.facilities();
-			await this.authorize(signal);
-			this.facilities = facilities;
-			if (facilities.length === 1) await this.load(api, signal, facilities[0]);
-		});
-	}
-
-	select(id: string) {
-		const facility = this.facilities?.find((item) => item.id === id);
-		if (this.busy || this.uncertain || !facility) return Promise.resolve();
-		this.closeFacility();
-		return this.run((api, signal) => this.load(api, signal, facility));
-	}
-
-	/** Reads the role again as well, because it may have changed since the page opened. */
-	refresh() {
-		const { wanted } = this;
-		return this.run(async (api, signal) => {
-			const facilities = await api.facilities();
-			await this.authorize(signal);
-			this.facilities = facilities;
-			const facility = facilities.find((item) => item.id === wanted);
-			if (facility) return this.load(api, signal, facility);
-			const { uncertain } = this;
-			this.closeFacility();
-			this.notice = denied + (uncertain ? '送信した停止の登録結果は確認できていません。' : '');
-		});
-	}
-
-	private async load(api: Client, signal: AbortSignal, facility: Facility) {
-		this.wanted = facility.id;
+	protected async read(api: Client, facility: Facility) {
 		const since = currentMinute(Date.now());
 		const [resources, page] = await Promise.all([
 			api.resources(facility.id),
 			api.stops(facility.id, since)
 		]);
-		await this.authorize(signal);
-		this.since = since;
-		this.facility = facility;
-		this.resources = resources;
-		this.stops = page.blocks;
-		this.next = page.next;
-		this.affected = null;
-		this.releasing = null;
-		if (!this.canChange && !this.uncertain) this.proposal = null;
+		return () => {
+			this.since = since;
+			this.resources = resources;
+			this.stops = page.blocks;
+			this.next = page.next;
+			this.affected = null;
+			this.releasing = null;
+			if (!this.canChange && !this.uncertain) this.proposal = null;
+		};
 	}
 
 	more() {
@@ -277,7 +112,7 @@ export class Stops {
 				stop = await api.register(facility.id, proposal.key, proposal.request);
 			} catch (error) {
 				signal.throwIfAborted();
-				const status = error instanceof StopFailure ? error.status : 0;
+				const status = error instanceof StaffFailure ? error.status : 0;
 				if (status === 400 || status === 409) {
 					// Nothing is stored under this key and these conditions.
 					this.sent = false;
@@ -338,7 +173,7 @@ export class Stops {
 			return true;
 		} catch (error) {
 			signal.throwIfAborted();
-			if (error instanceof StopFailure && [401, 403].includes(error.status)) throw error;
+			if (error instanceof StaffFailure && [401, 403].includes(error.status)) throw error;
 			return false;
 		}
 	}

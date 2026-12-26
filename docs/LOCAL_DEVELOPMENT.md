@@ -42,7 +42,7 @@ OpenAPI snapshots come from sauna-api/Sources/SaunaAPIContract/openapi.yaml. Reg
 
 ## Scope and review gates
 
-Customers can register and then sign in using a signed assertion; registration alone creates no session. Staff UI denies anonymous enrollment; authenticated users may manage only their own Passkeys. Members of a facility can also use the [equipment stops](#equipment-stops). Workspace membership checks, booking management and payment remain unimplemented. Authentication does not unlock those operations. In-memory session metadata is cleared on expiry.
+Customers can register and then sign in using a signed assertion; registration alone creates no session. Staff UI denies anonymous enrollment; authenticated users may manage only their own Passkeys. Members of a facility can also use the [equipment stops](#equipment-stops) and [product prices](#product-prices). Workspace membership checks, booking management and payment remain unimplemented. Authentication does not unlock those operations. In-memory session metadata is cleared on expiry.
 
 See LOCAL_VALIDATION.md for actual local test evidence, including three successful real-browser repetitions per profile. Mobile Playwright means Chromium viewport emulation, not Safari/iOS validation. Safari MCP is not connected, and real platform authenticators remain unverified. Production deployment and external API authorization have not been performed.
 
@@ -61,6 +61,18 @@ Use branches and PRs. Review results must match the latest commit. Resolve findi
 The staff proxy at `/stops/api` forwards only the facility and resource lists and the four stop operations to the fixed API. It checks the origin, Fetch Metadata, a single staff cookie, the CSRF token, the key, the query and the body, and validates every reply.
 
 Browser tests use synthetic replies. To try the real API, use a disposable database with synthetic memberships and sessions. No page or API assigns a membership.
+
+## Product prices
+
+`/prices` lets the owners and managers of a facility change the unit price of a product. Staff can read the price and its history. The rules are in [ADR-0056](https://github.com/sauna-studio/sauna-docs/blob/main/docs/adr/0056-product-price-changes.md) and the [API guide](https://github.com/sauna-studio/sauna-api/blob/main/docs/LOCAL_PRODUCT_CATALOG.md#単価の変更と履歴).
+
+- A change takes two steps. The confirmation names the facility, the product and both prices. The request carries the price and revision that were on the screen.
+- If someone else changed the price first, nothing is overwritten. The page reads the price again and keeps the typed amount for a new decision.
+- If the reply is lost, the page does not send the change again. It offers only to read the price and history until the person has seen the current state.
+- A price of zero needs an extra look, because a booking with a total of zero cannot start checkout or be confirmed.
+- The API lists at most 100 products per facility. The page says so when the list is full.
+
+Both staff screens share the session and facility handling in `src/lib/staff` and the request checks in `src/lib/server/staff-proxy.ts`. Each has its own proxy path and route list, so one screen cannot reach the operations of the other.
 
 ## Passkey management
 

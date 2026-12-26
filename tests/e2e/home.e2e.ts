@@ -10,9 +10,7 @@ test('staff shell links to login without exposing management data', async ({ pag
 		'/auth'
 	);
 	await expect(
-		page.getByText(
-			'整備や天候による設備の停止を登録・解除できます。予約とシフトの管理は準備中です。'
-		)
+		page.getByText('設備の停止と商品の単価を扱えます。予約とシフトの管理は準備中です。')
 	).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
 		true

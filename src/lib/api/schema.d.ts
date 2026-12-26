@@ -556,6 +556,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/facilities/{facilityID}/products/{productID}/price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the current unit price
+         * @description Owners, managers and staff may read. Unknown and foreign products share a fixed 404. Query parameters and an Idempotency-Key are rejected.
+         */
+        get: operations["staffGetProductPrice"];
+        /**
+         * Change the unit price that the person saw
+         * @description Owners and managers only. Send the price and revision from the last read. If either is no longer current, nothing changes and the reply is 409. The new price applies to quotes that read it afterwards. Older quotes that contain the product can no longer be held. Existing holds, reservations and payments keep their saved prices. The same price returns the current state without a new entry. After a lost reply, read the price again. Do not resend automatically. The currency cannot be changed. Query parameters, an Idempotency-Key and unknown or duplicate JSON keys are rejected.
+         */
+        put: operations["staffChangeProductPrice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/products/{productID}/price-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List recorded price changes, newest first
+         * @description Owners, managers and staff may read. The reply does not say who made a change. An empty list does not prove that the price never changed. Pass next as before to read older entries. Unknown and duplicate query parameters and an Idempotency-Key are rejected.
+         */
+        get: operations["staffListPriceChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/facilities/{facilityID}/cart-quotes": {
         parameters: {
             query?: never;
@@ -1034,6 +1078,32 @@ export interface components {
         /** @enum {string} */
         ProductKind: "private_sauna" | "shared_sauna" | "day_tent" | "overnight_tent";
         AvailabilityMinute: string;
+        ProductPrice: {
+            currency: string;
+            unitPriceMinor: components["schemas"]["CartAmountMinor"];
+            /** @description Number of the newest recorded change. 0 without changes. */
+            revision: number;
+            /** @description Whether the newest recorded change has this price. Missing without changes. False shows an unrecorded change. */
+            matchesHistory?: boolean;
+        };
+        ProductPriceRequest: {
+            unitPriceMinor: string;
+            expectedUnitPriceMinor: components["schemas"]["CartAmountMinor"];
+            expectedRevision: number;
+        };
+        ProductPriceChange: {
+            revision: number;
+            currency: string;
+            previousMinor: components["schemas"]["CartAmountMinor"];
+            priceMinor: components["schemas"]["CartAmountMinor"];
+            recordedAt: components["schemas"]["RecordedInstant"];
+            /** @description False when the price changed without a record since the preceding entry. */
+            followsPrevious: boolean;
+        };
+        ProductPriceChangePage: {
+            changes: components["schemas"]["ProductPriceChange"][];
+            next?: number;
+        };
         StaffFacility: {
             /** Format: uuid */
             id: string;
@@ -2928,6 +2998,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AffectedBookingPage"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffGetProductPrice: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current price and its revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductPrice"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffChangeProductPrice: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductPriceRequest"];
+            };
+        };
+        responses: {
+            /** @description The price after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductPrice"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description The price or revision is no longer the one that was read. Nothing changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffListPriceChanges: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before?: number;
+            };
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductPriceChangePage"];
                 };
             };
             400: components["responses"]["LocalFacilityBadRequest"];

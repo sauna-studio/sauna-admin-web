@@ -97,7 +97,7 @@ SvelteKit 3 / Svelte 5 Runes / TypeScript strict / Bun package manager・runtime
 
 ローカルはApple containerを使い、Docker Engine/Desktop/CLI/Composeは使わない。実装と検証はローカル作業ブランチで進め、ユーザーの最新指示によりPR作成・Codex指摘対応・条件成立後のmergeを進める。mainへ直接pushしない。APIキー・秘密鍵・DBパスワード等が必要になった時点で依存作業を停止しユーザーへ確認する。無断生成、既存credential探索、認証無効化による迂回をしない。
 
-起動はloopback限定。server-only API clientの接続先を外部入力から指定させない。固定127.0.0.1:8080のhealth/versionと、allowlist済みの認証API、スタッフ用の施設・設備の一覧と設備停止のAPIだけを扱う。Passkey UIとBFFはローカル検証用。設備停止の可否はAPIが施設の所属で判定し、画面の役割表示を認可に使わない。予約管理・決済・社員Workspace承認は未実装。実装済みの画面と未実装の業務機能を混同しない。
+起動はloopback限定。server-only API clientの接続先を外部入力から指定させない。固定127.0.0.1:8080のhealth/versionと、allowlist済みの認証API、スタッフ用の施設・設備・商品の一覧、設備停止、単価の変更と履歴のAPIだけを扱う。画面ごとのBFFは`staff-proxy.ts`の共通検査を通し、その画面に必要な経路だけを許す。Passkey UIとBFFはローカル検証用。設備停止と単価変更の可否はAPIが施設の所属で判定し、画面の役割表示を認可に使わない。予約管理・決済・社員Workspace承認は未実装。実装済みの画面と未実装の業務機能を混同しない。
 
 検証はbun install --frozen-lockfile、bun run check、bun run lint、bun run test:unit、bun run build、bun run test:e2e。PlaywrightのmobileはChromiumによるモバイル幅エミュレーションであり、Safari/iOS実機検証の代用としない。資格情報が必要な外部API検証を勝手に行わない。
 

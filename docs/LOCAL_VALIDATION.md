@@ -48,3 +48,9 @@ Follow-up session-change guard: after a failed management attempt, re-read the s
 Chromium ran against the production build of this app, the sauna-api executable and a disposable PostgreSQL 18.6 with two facilities. All accounts and sessions were synthetic and inserted directly, so Passkey sign-in was not part of this check. A manager selected a resource, registered a stop, saw one affected allocation and released the stop. A staff member saw the stop without the controls to change it. The API answered 404 to a direct registration by that staff member and to a request for the other facility. Accounts without a facility and visitors without a session saw no data.
 
 Synthetic browser tests cover lost replies, refusals, role changes, facility switching and session changes at desktop and emulated mobile widths. Screen readers, physical devices and other browsers were not tested.
+
+## Product prices (Admin Web #67, 2026-12-27 JST)
+
+Chromium ran against the production build, the sauna-api executable and a disposable PostgreSQL 18.6 with synthetic accounts and sessions. One manager changed a price. A second page of the same account still showed the old price, was refused, read the new price and then applied its own change. The history showed both changes. A staff member could read the price but had no controls, and the API answered 404 to a direct change and to a request for the other facility. The equipment stops were checked again after the shared code moved. Passkey sign-in was not part of this check.
+
+Synthetic browser tests cover lost replies, conflicts, invalid amounts, unrecorded changes, paging, role differences and session loss at desktop and emulated mobile widths.

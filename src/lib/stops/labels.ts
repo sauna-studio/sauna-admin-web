@@ -1,4 +1,4 @@
-import type { AffectedBooking, Facility, Resource, Stop } from './schemas.js';
+import type { AffectedBooking, Resource, Stop } from './schemas.js';
 
 export const reasonLabels = {
 	maintenance: '整備',
@@ -6,11 +6,6 @@ export const reasonLabels = {
 	weather: '天候',
 	other: 'その他'
 } as const;
-export const roleLabels: Record<Facility['role'], string> = {
-	owner: 'オーナー',
-	manager: '管理者',
-	staff: 'スタッフ'
-};
 export const kindLabels: Record<Resource['kind'], string> = { sauna: 'サウナ', tent: 'テント' };
 export const productLabels = {
 	private_sauna: '貸切サウナ',
@@ -25,14 +20,6 @@ const reservationLabels = {
 	cancelled: '取り消した予約',
 	expired: '期限切れの予約'
 } as const;
-
-// The Swedish locale prints ISO-like dates without rearranging the parts.
-const clock = new Intl.DateTimeFormat('sv-SE', {
-	timeZone: 'Asia/Tokyo',
-	dateStyle: 'short',
-	timeStyle: 'short'
-});
-export const displayTime = (value: string) => clock.format(new Date(value));
 
 /** The value of a datetime-local field, read as Japan time. Returns null when it is incomplete. */
 export function japanMinute(local: string): string | null {

@@ -1,27 +1,13 @@
 import { z } from 'zod';
 import type { components } from '#lib/api/schema.js';
+import { guid, instant } from '#lib/staff/schemas.js';
 
 type Schemas = components['schemas'];
-const guid = z.guid();
-const instant = z.iso.datetime({ precision: 6 });
 const minute = z
 	.string()
 	.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$/)
 	.pipe(z.iso.datetime());
 const reason = z.enum(['maintenance', 'flood', 'weather', 'other']);
-
-export const facilityPageSchema = z.strictObject({
-	facilities: z
-		.array(
-			z.strictObject({
-				id: guid,
-				name: z.string().min(1),
-				role: z.enum(['owner', 'manager', 'staff'])
-			})
-		)
-		.max(100),
-	next: guid.optional()
-}) satisfies z.ZodType<Schemas['StaffFacilityPage']>;
 
 export const resourcePageSchema = z.strictObject({
 	resources: z
@@ -108,7 +94,6 @@ export const affectedPageSchema = z.strictObject({
 	next: guid.optional()
 }) satisfies z.ZodType<Schemas['AffectedBookingPage']>;
 
-export type Facility = z.infer<typeof facilityPageSchema>['facilities'][number];
 export type Resource = z.infer<typeof resourcePageSchema>['resources'][number];
 export type Stop = z.infer<typeof stopSchema>;
 export type StopRequest = z.infer<typeof stopRequestSchema>;

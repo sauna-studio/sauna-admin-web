@@ -109,6 +109,7 @@
 						}}
 					/>
 					<Button variant="outline" href={resolve('/stops')}>設備の停止</Button>
+					<Button variant="outline" href={resolve('/prices')}>商品の単価</Button>
 					<Button disabled={busy} onclick={() => signOut(false)}>ログアウト</Button>
 					<Button variant="outline" disabled={busy} onclick={() => signOut(true)}>
 						すべてのセッションからログアウト
@@ -122,7 +123,7 @@
 				{/if}
 				<p role="status" class="text-sm">{message}</p>
 				<p class="text-sm text-muted-foreground">
-					ログインすると、所属する施設の設備の停止を扱えます。予約と社員の管理は準備中です。Google
+					ログインすると、所属する施設の設備の停止と商品の単価を扱えます。予約と社員の管理は準備中です。Google
 					Workspaceの在籍は確認していません。
 				</p>
 			</Card.Content>

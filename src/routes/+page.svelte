@@ -1,6 +1,15 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { Moon, Sun, Waves, LockKeyhole, CalendarDays, Tent, Clock } from '@lucide/svelte';
+	import {
+		Moon,
+		Sun,
+		Waves,
+		LockKeyhole,
+		CalendarDays,
+		Tent,
+		Clock,
+		JapaneseYen
+	} from '@lucide/svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -34,18 +43,21 @@
 			施設を支える、<br />ひとつの場所。
 		</h1>
 		<p class="mt-6 max-w-xl text-base leading-8 text-muted-foreground">
-			整備や天候による設備の停止を登録・解除できます。予約とシフトの管理は準備中です。
+			設備の停止と商品の単価を扱えます。予約とシフトの管理は準備中です。
 		</p>
-		<div class="mt-8 flex items-center gap-3">
+		<div class="mt-8 flex flex-wrap items-center gap-3">
 			<Button href={resolve('/auth')}>
 				<LockKeyhole aria-hidden="true" class="size-4" /> Passkeyでログイン
 			</Button>
 			<Button variant="outline" href={resolve('/stops')}>
 				<Tent aria-hidden="true" class="size-4" /> 設備の停止
 			</Button>
+			<Button variant="outline" href={resolve('/prices')}>
+				<JapaneseYen aria-hidden="true" class="size-4" /> 商品の単価
+			</Button>
 		</div>
 		<p class="mt-3 text-sm text-muted-foreground">
-			設備の停止にはログインと施設への所属が必要です。Google Workspaceの在籍は確認していません。
+			これらの操作には、ログインと施設への所属が必要です。Google Workspaceの在籍は確認していません。
 		</p>
 		<section class="mt-14 grid gap-4 md:grid-cols-2" aria-label="今後提供予定の機能">
 			{#each [{ title: '予約', icon: CalendarDays }, { title: 'シフト', icon: Clock }] as item (item.title)}

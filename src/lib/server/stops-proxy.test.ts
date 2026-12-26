@@ -225,7 +225,7 @@ describe('fixed staff stop BFF', () => {
 			const { response } = await register(terms, { reply });
 			expect(response.status).toBe(expected);
 			expect(await response.json()).toEqual({
-				message: '設備の停止に関する操作を完了できませんでした。'
+				message: 'スタッフ用の操作を完了できませんでした。'
 			});
 		}
 		for (const json of [

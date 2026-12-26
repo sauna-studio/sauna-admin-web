@@ -42,3 +42,9 @@ With the updated host API and real PostgreSQL18 on Apple container, the separate
 Bun 1.4.4 still reports Request.credentials as include for a same-origin constructor input. The temporary unit-test input probe is tracked at https://github.com/sauna-studio/sauna-web/issues/13; this is separate from the real browser/BFF result and does not relax credentials policy. API workaround trackers #47–#51 remain open. Latest-head GitHub Codex/CI and API PR54 merge are separate gates, not implied by local checks.
 
 Follow-up session-change guard: after a failed management attempt, re-read the session and discard cached account/intent/list state if its user ID or CSRF no longer matches. This detects another-tab re-login when revalidation occurs, not an idle cross-tab synchronization service. Independent Review/Security approved the fail-closed comparison. Updated check/lint/unit/build passed, and synthetic desktop/mobile E2E increased to 22 successful cases per repository. The crypto/BFF success flow was unchanged; the real-auth suites had also been rerun against API runtime44c4d1a and passed two cases per profile.
+
+## Equipment stops (Admin Web #65, 2026-12-26)
+
+Chromium ran against the production build of this app, the sauna-api executable and a disposable PostgreSQL 18.6 with two facilities. All accounts and sessions were synthetic and inserted directly, so Passkey sign-in was not part of this check. A manager selected a resource, registered a stop, saw one affected allocation and released the stop. A staff member saw the stop without the controls to change it. The API answered 404 to a direct registration by that staff member and to a request for the other facility. Accounts without a facility and visitors without a session saw no data.
+
+Synthetic browser tests cover lost replies, refusals, role changes, facility switching and session changes at desktop and emulated mobile widths. Screen readers, physical devices and other browsers were not tested.

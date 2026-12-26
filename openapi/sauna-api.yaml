@@ -16,6 +16,20 @@ tags:
   description: Public service metadata without customer or operational details.
 - name: Authentication
   description: Local Passkey registration, signed UV authentication and revocable sessions.
+- name: LocalFacility
+  description: Loopback local fixture staff authorization; Workspace verification remains separate.
+- name: ProductCatalog
+  description: Public published catalog and authenticated local fixture staff conditions.
+- name: Cart
+  description: Customer quotes for one facility, without an inventory hold.
+- name: InventoryHolds
+  description: Temporary inventory allocations for a customer quote.
+- name: InventoryBlocks
+  description: Staff stops for equipment and temporary closures.
+- name: Reservations
+  description: Customer reservations for all items in a hold.
+- name: Checkout
+  description: Hosted checkout for the customer's own pending reservation.
 paths:
   /health:
     get:
@@ -70,7 +84,10 @@ paths:
       summary: beginPasskeyRegistration
       description: Local-only origin policy. Registration does not issue a session. Session issuance requires a
         valid signed assertion with user verification. The exact Origin selects the customer/staff host cookie.
-        Flow cookies bind ceremonies.
+        Flow cookies bind ceremonies. With authentication enabled, registration and sign-in share
+        a per-profile limit of 240 requests in a 60-second window across servers using the same
+        database. Failed attempts count. Local limits still apply. A full window returns 429 and
+        an unavailable shared check returns 503.
       parameters:
       - name: Origin
         in: header
@@ -143,7 +160,10 @@ paths:
       summary: finishPasskeyRegistration
       description: Local-only origin policy. Registration does not issue a session. Session issuance requires a
         valid signed assertion with user verification. The exact Origin selects the customer/staff host cookie.
-        Flow cookies bind ceremonies.
+        Flow cookies bind ceremonies. With authentication enabled, registration and sign-in share
+        a per-profile limit of 240 requests in a 60-second window across servers using the same
+        database. Failed attempts count. Local limits still apply. A full window returns 429 and
+        an unavailable shared check returns 503.
       parameters:
       - name: Origin
         in: header
@@ -213,7 +233,10 @@ paths:
       summary: beginPasskeyAuthentication
       description: Local-only origin policy. Registration does not issue a session. Session issuance requires a
         valid signed assertion with user verification. The exact Origin selects the customer/staff host cookie.
-        Flow cookies bind ceremonies.
+        Flow cookies bind ceremonies. With authentication enabled, registration and sign-in share
+        a per-profile limit of 240 requests in a 60-second window across servers using the same
+        database. Failed attempts count. Local limits still apply. A full window returns 429 and
+        an unavailable shared check returns 503.
       parameters:
       - name: Origin
         in: header
@@ -286,7 +309,10 @@ paths:
       summary: finishPasskeyAuthentication
       description: Local-only origin policy. Registration does not issue a session. Session issuance requires a
         valid signed assertion with user verification. The exact Origin selects the customer/staff host cookie.
-        Flow cookies bind ceremonies.
+        Flow cookies bind ceremonies. With authentication enabled, registration and sign-in share
+        a per-profile limit of 240 requests in a 60-second window across servers using the same
+        database. Failed attempts count. Local limits still apply. A full window returns 429 and
+        an unavailable shared check returns 503.
       parameters:
       - name: Origin
         in: header
@@ -1021,8 +1047,929 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PasskeyFinishRequest'
+  /staff/facilities:
+    get:
+      operationId: staffListFacilities
+      tags: [LocalFacility]
+      summary: List the facilities the signed-in person belongs to
+      description: >-
+        Only the person's own active memberships. An empty list means that no facility is assigned.
+        The role is a hint for the interface. Every operation checks it again. Does not verify Workspace
+        employment. Pass next as after to continue. Unknown and duplicate query parameters and an
+        Idempotency-Key are rejected.
+      security: [{StaffSession: []}]
+      parameters:
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5174']}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
+      - {name: after, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: One page of facilities, ordered by ID.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StaffFacilityPage'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /staff/facilities/{facilityID}/inventory-resources:
+    get:
+      operationId: staffListResources
+      tags: [LocalFacility]
+      summary: List the equipment of a facility
+      description: >-
+        Owners, managers and staff may read. Includes disabled equipment. Unknown and foreign facilities
+        share a fixed 404. Pass next as after to continue. Unknown and duplicate query parameters and an
+        Idempotency-Key are rejected.
+      security: [{StaffSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5174']}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
+      - {name: after, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: One page of equipment, ordered by ID.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FacilityResourcePage'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /staff/facilities/{facilityID}/products:
+    get:
+      operationId: staffListProducts
+      tags: [LocalFacility]
+      summary: List products visible to a local fixture staff membership
+      description: Local-only authenticated staff-origin projection. Does not verify Workspace employment or expose a public customer catalog.
+      security: [{StaffSession: []}]
+      parameters:
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5174']}}
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
+      responses:
+        '200':
+          description: Active member's bounded product projection; an authorized empty facility returns an empty list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LocalFacilityProducts'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /staff/facilities/{facilityID}/products/{productID}:
+    get:
+      operationId: staffGetProduct
+      tags: [LocalFacility]
+      summary: Read a facility-scoped local staff product
+      description: Local-only fixture membership authorization, not Workspace employment verification. Denied and missing resources share a fixed 404. Concurrent revocation follows READ COMMITTED statement snapshot semantics.
+      security: [{StaffSession: []}]
+      parameters:
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5174']}}
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: productID, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Facility product projection.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LocalFacilityProduct'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+    patch:
+      operationId: staffRenameProduct
+      tags: [LocalFacility]
+      summary: Rename a facility-scoped local staff product
+      description: Local-only fixture membership authorization, not Workspace employment verification. Denied and missing resources share a fixed 404. Concurrent revocation follows READ COMMITTED statement snapshot semantics.
+      security: [{StaffSession: []}]
+      parameters:
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5174']}}
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: productID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: X-Sauna-CSRF, in: header, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LocalFacilityRename'}
+      responses:
+        '200':
+          description: Facility product projection.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LocalFacilityProduct'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /facilities/{facilityID}/products:
+    get:
+      operationId: getPublishedProducts
+      tags: [ProductCatalog]
+      summary: getPublishedProducts
+      description: Configured product conditions only. No inventory availability, binding price, operating calendar, or facility closure policy is implied. Anonymous reads return only published products with configured valid conditions; staff reads require current facility membership and session. Technical integer bounds are not facility business defaults.
+      security: []
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: kind, in: query, required: false, schema: {$ref: '#/components/schemas/ProductKind'}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
+      responses:
+        '200':
+          description: Bounded catalog projection; missing and draft public details share a fixed404.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProductOfferings'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /facilities/{facilityID}/products/{productID}:
+    get:
+      operationId: getPublishedProduct
+      tags: [ProductCatalog]
+      summary: getPublishedProduct
+      description: Configured product conditions only. No inventory availability, binding price, operating calendar, or facility closure policy is implied. Anonymous reads return only published products with configured valid conditions; staff reads require current facility membership and session. Technical integer bounds are not facility business defaults.
+      security: []
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: productID, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Bounded catalog projection; missing and draft public details share a fixed404.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProductOffering'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /facilities/{facilityID}/products/{productID}/availability:
+    get:
+      operationId: getProductAvailability
+      tags: [ProductCatalog]
+      summary: Check remaining inventory for one published product
+      description: >-
+        Search the entire interval from startsAt (inclusive) to endsAt (exclusive).
+        Both timestamps must use UTC whole minutes in YYYY-MM-DDTHH:mm:00Z form.
+        The end must follow the start by at most 366 days. Business days use Asia/Tokyo.
+        The party size applies to the product's guest limit and to shared seat demand.
+        A search does not hold inventory or guarantee a reservation.
+      security: []
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: productID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: startsAt, in: query, required: true, schema: {$ref: '#/components/schemas/AvailabilityMinute'}}
+      - {name: endsAt, in: query, required: true, schema: {$ref: '#/components/schemas/AvailabilityMinute'}}
+      - {name: people, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 2147483647, default: 1}}
+      responses:
+        '200':
+          description: >-
+            Remaining seats for shared sauna or whole resources for private sauna and tents.
+            Shared seats still count when fewer than the requested party size remain.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProductAvailability'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /staff/facilities/{facilityID}/offerings:
+    get:
+      operationId: staffListOfferings
+      tags: [ProductCatalog]
+      summary: staffListOfferings
+      description: Configured product conditions only. No inventory availability, binding price, operating calendar, or facility closure policy is implied. Anonymous reads return only published products with configured valid conditions; staff reads require current facility membership and session. Technical integer bounds are not facility business defaults.
+      security: [{StaffSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5174']}}
+      - {name: kind, in: query, required: false, schema: {$ref: '#/components/schemas/ProductKind'}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
+      - {name: publication, in: query, required: false, schema: {type: string, enum: [draft, published]}}
+      responses:
+        '200':
+          description: Bounded catalog projection; missing and draft public details share a fixed404.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProductOfferings'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /staff/facilities/{facilityID}/products/{productID}/offering:
+    get:
+      operationId: staffGetOffering
+      tags: [ProductCatalog]
+      summary: staffGetOffering
+      description: Configured product conditions only. No inventory availability, binding price, operating calendar, or facility closure policy is implied. Anonymous reads return only published products with configured valid conditions; staff reads require current facility membership and session. Technical integer bounds are not facility business defaults.
+      security: [{StaffSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: productID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5174']}}
+      responses:
+        '200':
+          description: Bounded catalog projection; missing and draft public details share a fixed404.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProductOffering'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+    put:
+      operationId: staffSetOffering
+      tags: [ProductCatalog]
+      summary: staffSetOffering
+      description: Configured product conditions only. No inventory availability, binding price, operating calendar, or facility closure policy is implied. Anonymous reads return only published products with configured valid conditions; staff reads require current facility membership and session. Technical integer bounds are not facility business defaults.
+      security: [{StaffSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: productID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5174']}}
+      - {name: X-Sauna-CSRF, in: header, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProductOfferingRequest'}
+      responses:
+        '200':
+          description: Bounded catalog projection; missing and draft public details share a fixed404.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProductOffering'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /staff/facilities/{facilityID}/inventory-blocks:
+    get:
+      operationId: staffListInventoryBlocks
+      tags: [InventoryBlocks]
+      summary: List stops that overlap a period
+      description: >-
+        Includes released stops. Owners, managers and staff may read. Results are ordered by start.
+        Pass next as after to continue. Unknown, foreign and unreadable resources share a fixed 404.
+        Unknown and duplicate query parameters and an Idempotency-Key are rejected.
+      security: [{StaffSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5174']}}
+      - {name: startsAt, in: query, required: true, schema: {$ref: '#/components/schemas/AvailabilityMinute'}}
+      - {name: endsAt, in: query, required: true, schema: {$ref: '#/components/schemas/AvailabilityMinute'}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
+      - {name: after, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: One page of stops.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InventoryBlockPage'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+    post:
+      operationId: staffRegisterInventoryBlock
+      tags: [InventoryBlocks]
+      summary: Stop new bookings for one resource or the whole facility
+      description: >-
+        Owners and managers only. Existing holds and reservations are not changed. Review them with
+        the affected bookings. The end must be in the future. An emergency may already have started.
+        The start must not precede the year 2000.
+        Keep one Idempotency-Key per stop. A retry with the same conditions returns the original,
+        even after its release or end. Query parameters and unknown or duplicate JSON keys are rejected.
+      security: [{StaffSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5174']}}
+      - {name: X-Sauna-CSRF, in: header, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InventoryBlockRequest'}
+      responses:
+        '200':
+          description: The registered stop, or the original for a retry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InventoryBlock'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '409':
+          description: The key was already used by another person or with other conditions. Nothing changed.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/InventoryHoldConflict'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /staff/facilities/{facilityID}/inventory-blocks/{blockID}/release:
+    post:
+      operationId: staffReleaseInventoryBlock
+      tags: [InventoryBlocks]
+      summary: End a stop
+      description: >-
+        Owners and managers only. Other stops for the same period stay in force. Releasing again
+        returns the first release. A release cannot be undone. Register a new stop instead.
+        Query parameters, request bodies and an Idempotency-Key are rejected.
+      security: [{StaffSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: blockID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5174']}}
+      - {name: X-Sauna-CSRF, in: header, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
+      responses:
+        '200':
+          description: The released stop.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InventoryBlock'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /staff/facilities/{facilityID}/inventory-blocks/{blockID}/affected-bookings:
+    get:
+      operationId: staffListAffectedBookings
+      tags: [InventoryBlocks]
+      summary: List unfinished allocations that overlap a stop
+      description: >-
+        Grouped by hold, without names or contact details. A reservation stays confirmed here after the
+        customer cancelled it, until its inventory is released. Do not contact customers or refund them
+        from this list alone. The order carries no meaning. Pass next as after to continue. Unknown and
+        duplicate query parameters and an Idempotency-Key are rejected.
+      security: [{StaffSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: blockID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5174']}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
+      - {name: after, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: One page of affected bookings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AffectedBookingPage'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /facilities/{facilityID}/cart-quotes:
+    post:
+      operationId: createCartQuote
+      tags: [Cart]
+      summary: Price a cart for the signed-in customer
+      description: >-
+        One facility and party size apply to all items. Use the same Tokyo business date,
+        with later visits permitted during an overnight stay. Each interval uses whole
+        UTC minutes, includes its start and excludes its end, and spans at most 366 days.
+        Specify zero tents for a sauna or a positive tent count for a tent product.
+        Prices, units, totals and the lifetime are determined by the server. The default quote lifetime
+        is ten minutes, capped at the earliest start.
+        Unexpected or repeated JSON keys and query parameters are rejected.
+      security: [{CustomerSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5173']}}
+      - {name: X-Sauna-CSRF, in: header, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CartQuoteRequest'}
+      responses:
+        '200':
+          description: An unexpired quote owned by the customer. Inventory is not held.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CartQuoteResponse'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /facilities/{facilityID}/cart-quotes/{quoteID}:
+    get:
+      operationId: getCartQuote
+      tags: [Cart]
+      summary: Revalidate the signed-in customer's cart quote
+      description: >-
+        Recheck prices, sales conditions and availability without extending the original expiry.
+        A missing, expired, invalidated or inaccessible quote returns the same 404 response.
+        Query parameters and a request body are not accepted.
+      security: [{CustomerSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: quoteID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5173']}}
+      responses:
+        '200':
+          description: An unexpired quote owned by the customer. Inventory is not held.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CartQuoteResponse'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /facilities/{facilityID}/inventory-holds:
+    post:
+      operationId: createInventoryHold
+      tags: [InventoryHolds]
+      summary: Hold all items in a customer quote together
+      description: >-
+        Present a single Idempotency-Key UUID. Retry the same quote with the same key to
+        retrieve the active hold without extending its expiry. A different quote cannot
+        reuse that customer's key within the facility. Each customer may have only one active
+        or pending-payment hold per facility. The default hold lifetime is fifteen minutes
+        from allocation, capped at the earliest start. The server controls expiry and
+        rechecks the quote before allocation. A hold does not confirm a reservation or
+        collect payment. At most 256 individual seats or whole resources may be allocated per hold.
+        Query parameters and unknown or duplicate JSON keys are rejected.
+      security: [{CustomerSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5173']}}
+      - {name: X-Sauna-CSRF, in: header, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InventoryHoldRequest'}
+      responses:
+        '200':
+          description: Active hold for all quote items. A retry returns the same hold and expiry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InventoryHoldResponse'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '409':
+          description: Inventory or idempotency conflict. No partial allocation is returned.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/InventoryHoldConflict'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /facilities/{facilityID}/reservations:
+    get:
+      operationId: listCustomerReservations
+      tags: [Reservations]
+      summary: List the customer's reservations in one facility
+      description: >-
+        With scope=before_checkout, only reservations with an owned hold, payment
+        not started and no checkout attempt are in scope. A deadline that has passed
+        is displayed as expired even before the release worker runs.
+        With scope=history, reservations after checkout, confirmation, cancellation
+        or refund are also in scope, using a separate response shape. It needs the
+        facility's dedicated connection and returns 503 without one. It never falls
+        back to the narrower scope. Actions are guidance for this moment. Each
+        operation checks the customer, deadline, amounts and allocation again.
+        Reading does not release inventory, contact the payment provider or change a booking.
+        Newest first by creation time and ID. Use nextBefore for the following page.
+      security: [{CustomerSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5173']}}
+      - {name: scope, in: query, required: true, schema: {type: string, enum: [before_checkout, history]}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 10}}
+      - name: before
+        in: query
+        description: Last ID on the previous page. A missing or no longer eligible anchor returns 404.
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The requested snapshot for this customer.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - {$ref: '#/components/schemas/ReservationPage'}
+                - {$ref: '#/components/schemas/ReservationHistoryPage'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+    post:
+      operationId: createReservation
+      tags: [Reservations]
+      summary: Create one pending reservation for the customer's entire hold
+      description: >-
+        The hold identifies the request. Retrying an active, unpaid reservation
+        before payment starts returns the same reservation, prices and original hold deadline.
+        The server uses the prices verified at allocation even if the quote has since expired.
+        This operation cannot start payment or confirm a reservation.
+        Query parameters and unknown or duplicate JSON keys are rejected.
+      security: [{CustomerSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5173']}}
+      - {name: X-Sauna-CSRF, in: header, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReservationRequest'}
+      responses:
+        '200':
+          description: Pending reservation for all items, including an eligible retry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PendingReservation'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '409':
+          description: Hold no longer eligible for reservation.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/InventoryHoldConflict'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /facilities/{facilityID}/reservations/{reservationID}:
+    get:
+      operationId: getCustomerReservation
+      tags: [Reservations]
+      summary: Read an owned reservation and its saved line items
+      description: >-
+        With scope=before_checkout, only reservations with an owned hold, payment
+        not started and no checkout attempt are in scope. A deadline that has passed
+        is displayed as expired even before the release worker runs.
+        With scope=history, reservations after checkout, confirmation, cancellation
+        or refund are also in scope, using a separate response shape. It needs the
+        facility's dedicated connection and returns 503 without one. It never falls
+        back to the narrower scope. Actions are guidance for this moment. Each
+        operation checks the customer, deadline, amounts and allocation again.
+        Reading does not release inventory, contact the payment provider or change a booking.
+        Saved names, periods, quantities and prices in the original order.
+      security: [{CustomerSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5173']}}
+      - {name: scope, in: query, required: true, schema: {type: string, enum: [before_checkout, history]}}
+      - {name: reservationID, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The requested snapshot for this customer.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - {$ref: '#/components/schemas/ReservationDetail'}
+                - {$ref: '#/components/schemas/ReservationHistoryDetail'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /facilities/{facilityID}/reservation-cancellations/preview:
+    post:
+      operationId: previewReservationCancellation
+      tags: [Reservations]
+      summary: Preview the cost of cancelling a whole confirmed booking
+      description: >-
+        No amount is reserved and no application is created. The earliest visit
+        includes zero-price lines. The 24-hour rule includes the exact boundary.
+        A manual decision, an existing cancellation, use already started or an
+        inconsistent booking can prevent a new preview.
+        Requires the customer's session and CSRF token. Do not log identifiers
+        or amounts. Reject query parameters and unknown or duplicate JSON keys.
+        The executable returns 503 without a configured cancellation connection.
+      security: [{CustomerSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5173']}}
+      - {name: X-Sauna-CSRF, in: header, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CancellationPreviewRequest'}
+      responses:
+        '200':
+          description: The amount under the original customer policy at the current decision time.
+          headers:
+            Cache-Control:
+              required: true
+              schema: {type: string, pattern: '^no-store$'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CancellationPreview'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '409':
+          description: A new cancellation amount is unavailable.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/InventoryHoldConflict'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /facilities/{facilityID}/reservation-cancellations:
+    post:
+      operationId: requestReservationCancellation
+      tags: [Reservations]
+      summary: Request a whole cancellation on the terms the customer confirmed
+      description: >-
+        Keep one random UUID v4 per application. The server recomputes the cost
+        after waiting for locks and requires the confirmed currency and both amounts
+        to match. An existing application with the same key and terms returns its
+        original receipt. After a lost reply look up the original key. Never
+        automatically submit another request, even with the same key.
+        Requires the customer's session and CSRF token. Do not log identifiers
+        or amounts. Reject query parameters and unknown or duplicate JSON keys.
+        The executable returns 503 without a configured cancellation connection.
+      security: [{CustomerSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5173']}}
+      - {name: X-Sauna-CSRF, in: header, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
+      - {name: Idempotency-Key, in: header, required: true, schema: {$ref: '#/components/schemas/CancellationRequestID'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CancellationRequest'}
+      responses:
+        '200':
+          description: Original acceptance. The planned refund does not establish settlement or release.
+          headers:
+            Cache-Control:
+              required: true
+              schema: {type: string, pattern: '^no-store$'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CancellationReceipt'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '409':
+          description: No acceptance confirmed for this key and these terms.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/InventoryHoldConflict'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /facilities/{facilityID}/reservation-cancellations/receipt:
+    post:
+      operationId: getReservationCancellationReceipt
+      tags: [Reservations]
+      summary: Look up a previous cancellation acceptance without submitting again
+      description: >-
+        Use the original application key, including after the refund window has
+        passed or inventory has been released. No matching receipt does not prove
+        rollback. This operation cannot create or change a cancellation.
+        Requires the customer's session and CSRF token. Do not log identifiers
+        or amounts. Reject query parameters and unknown or duplicate JSON keys.
+        The executable returns 503 without a configured cancellation connection.
+      security: [{CustomerSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5173']}}
+      - {name: X-Sauna-CSRF, in: header, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CancellationReceiptRequest'}
+      responses:
+        '200':
+          description: Original acceptance. The planned refund does not establish settlement or release.
+          headers:
+            Cache-Control:
+              required: true
+              schema: {type: string, pattern: '^no-store$'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CancellationReceipt'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /facilities/{facilityID}/checkout-sessions:
+    post:
+      operationId: createCheckoutSession
+      tags: [Checkout]
+      summary: Start or resume checkout for one pending reservation
+      description: >-
+        The server selects the amount and currency from the reservation and reuses the
+        same payment attempt on retries. The expiresAt field is the original hold
+        deadline. The hosted page may have a separate lifetime. Receiving a
+        link or returning from checkout cannot confirm payment. Do not log or cache the link.
+        Query parameters and unknown or duplicate JSON keys are rejected.
+        The executable returns 503 while a payment gateway is unavailable.
+      security: [{CustomerSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5173']}}
+      - {name: X-Sauna-CSRF, in: header, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CheckoutSessionRequest'}
+      responses:
+        '200':
+          description: Private hosted checkout link for this customer and reservation.
+          headers:
+            Cache-Control:
+              required: true
+              schema: {type: string, pattern: '^no-store$'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CheckoutSessionResponse'}
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '409':
+          description: Reservation, hold or saved order terms not eligible for checkout. No new attempt is started.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/InventoryHoldConflict'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
+  /webhooks/stripe/checkout:
+    post:
+      operationId: receiveStripeCheckoutEvent
+      tags: [Checkout]
+      summary: Record a signed Stripe test Checkout event
+      description: >-
+        Accept one Stripe-Signature field and the original UTF-8 JSON bytes, up to
+        65536 bytes. Reject query parameters, encoded bodies and duplicate keys.
+        Verify the delivery timestamp within 300 seconds of receiving the body.
+        Only single-account test events for the configured API version are supported.
+        No browser session is used. An acknowledgement covers a committed receipt or a
+        matching redelivery. It cannot confirm a reservation or authorize a refund.
+        The executable returns 503 while the endpoint is unconfigured.
+      security: [{StripeSignature: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StripeCheckoutEvent'}
+      responses:
+        '204':
+          description: Receipt committed or the same event already recorded.
+          headers:
+            Cache-Control:
+              required: true
+              schema: {type: string, pattern: '^no-store$'}
+        '400':
+          description: Malformed delivery, invalid signature or unsupported event.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/LocalFacilityProblem'}
+        '413':
+          description: The raw body exceeds the delivery size limit.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/LocalFacilityProblem'}
+        '503':
+          description: Receipt unavailable, including a session still being saved or an unresolved conflict.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/ServiceUnavailableProblem'}
+  /facilities/{facilityID}/inventory-holds/{holdID}/cancel:
+    post:
+      operationId: cancelInventoryHold
+      tags: [InventoryHolds]
+      summary: Cancel a customer's entire hold before payment starts
+      description: >-
+        Release all inventory together and cancel the associated pending reservation,
+        if any. Repeating a successful cancellation has no further effect.
+        No request body or query parameters are accepted.
+      security: [{CustomerSession: []}]
+      parameters:
+      - {name: facilityID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: holdID, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: Origin, in: header, required: true, schema: {type: string, enum: ['http://localhost:5173']}}
+      - {name: X-Sauna-CSRF, in: header, required: true, schema: {type: string, minLength: 43, maxLength: 43}}
+      responses:
+        '204':
+          description: All allocations for this hold have been cancelled.
+        '400': {$ref: '#/components/responses/LocalFacilityBadRequest'}
+        '401': {$ref: '#/components/responses/LocalFacilityUnauthorized'}
+        '403': {$ref: '#/components/responses/LocalFacilityForbidden'}
+        '404': {$ref: '#/components/responses/LocalFacilityNotFound'}
+        '409':
+          description: Hold no longer eligible for cancellation.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/InventoryHoldConflict'}
+        '413': {$ref: '#/components/responses/LocalFacilityTooLarge'}
+        '429': {$ref: '#/components/responses/LocalFacilityRateLimited'}
+        '503': {$ref: '#/components/responses/LocalFacilityUnavailable'}
 components:
   responses:
+    LocalFacilityBadRequest:
+      description: Fixed local facility error without resource existence or authentication details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/LocalFacilityProblem'}
+    LocalFacilityUnauthorized:
+      description: Fixed local facility error without resource existence or authentication details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/LocalFacilityProblem'}
+    LocalFacilityForbidden:
+      description: Fixed local facility error without resource existence or authentication details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/LocalFacilityProblem'}
+    LocalFacilityNotFound:
+      description: Fixed local facility error without resource existence or authentication details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/LocalFacilityProblem'}
+    LocalFacilityTooLarge:
+      description: Fixed local facility error without resource existence or authentication details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/LocalFacilityProblem'}
+    LocalFacilityRateLimited:
+      description: Fixed local facility error without resource existence or authentication details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/LocalFacilityProblem'}
+    LocalFacilityUnavailable:
+      description: Fixed local facility error without resource existence or authentication details.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/LocalFacilityProblem'}
     ServiceUnavailable:
       description: The service is temporarily unavailable; no internal details are returned.
       content:
@@ -1036,6 +1983,567 @@ components:
                 title: Service Unavailable
                 status: 503
   schemas:
+    StripeCheckoutEvent:
+      type: object
+      description: >-
+        Test-mode snapshot of a Checkout Session. Both livemode values must be false.
+        Events scoped to a connected account or organization are unsupported.
+        A paid completion or asynchronous success requires a payment_intent ID.
+        Expiration and asynchronous failure require an unpaid session.
+      required: [id, object, type, api_version, livemode, data]
+      properties:
+        id: {type: string, maxLength: 255, pattern: '^evt_[A-Za-z0-9_-]+(?![\s\S])'}
+        object: {type: string, enum: [event]}
+        type:
+          type: string
+          enum: [checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, checkout.session.expired]
+        api_version: {type: string, enum: ['2026-12-16.endive']}
+        livemode: {type: boolean, enum: [false]}
+        data:
+          type: object
+          required: [object]
+          properties:
+            object:
+              type: object
+              required: [id, object, mode, status, payment_status, amount_total, currency, livemode]
+              properties:
+                id: {type: string, maxLength: 255, pattern: '^cs_test_[A-Za-z0-9_-]+(?![\s\S])'}
+                object: {type: string, enum: [checkout.session]}
+                mode: {type: string, enum: [payment]}
+                status: {type: string, enum: [complete, expired]}
+                payment_status: {type: string, enum: [paid, unpaid]}
+                amount_total:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  maximum: 9223372036854775807
+                  description: Positive minor units written as decimal digits without fraction or exponent.
+                currency: {type: string, pattern: '^[a-z]{3}(?![\s\S])'}
+                payment_intent: {type: [string, 'null'], maxLength: 255, pattern: '^pi_[A-Za-z0-9_-]+(?![\s\S])'}
+                livemode: {type: boolean, enum: [false]}
+    CheckoutSessionRequest:
+      type: object
+      additionalProperties: false
+      required: [reservationID]
+      properties:
+        reservationID: {type: string, format: uuid}
+    CheckoutSessionResponse:
+      type: object
+      additionalProperties: false
+      required: [reservationID, checkoutURL, expiresAt]
+      properties:
+        reservationID: {type: string, format: uuid}
+        checkoutURL:
+          type: string
+          pattern: '^https://checkout\.stripe\.com/\S+(?![\s\S])'
+        expiresAt: {$ref: '#/components/schemas/InventoryHoldTimestamp'}
+    CancellationRequestID:
+      type: string
+      format: uuid
+      description: Random UUID v4 identifying one cancellation application across facilities.
+      minLength: 36
+      maxLength: 36
+      pattern: '^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-4[a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}$'
+    CancellationPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [reservationID]
+      properties:
+        reservationID: {type: string, format: uuid}
+    CancellationRequest:
+      type: object
+      additionalProperties: false
+      description: Confirmed costs in minor units. Exactly one of feeMinor and refundMinor must be positive.
+      required: [reservationID, currency, feeMinor, refundMinor]
+      properties:
+        reservationID: {type: string, format: uuid}
+        currency: {type: string, minLength: 3, maxLength: 3, pattern: '^[A-Z]{3}$'}
+        feeMinor: {$ref: '#/components/schemas/CartAmountMinor'}
+        refundMinor: {$ref: '#/components/schemas/CartAmountMinor'}
+    CancellationReceiptRequest:
+      type: object
+      additionalProperties: false
+      required: [reservationID, requestID]
+      properties:
+        reservationID: {type: string, format: uuid}
+        requestID: {$ref: '#/components/schemas/CancellationRequestID'}
+    CancellationPreview:
+      type: object
+      additionalProperties: false
+      required: [currency, feeMinor, refundMinor, customerRule, firstUseAt]
+      properties:
+        currency: {type: string, minLength: 3, maxLength: 3, pattern: '^[A-Z]{3}$'}
+        feeMinor: {$ref: '#/components/schemas/CartAmountMinor'}
+        refundMinor: {$ref: '#/components/schemas/CartAmountMinor'}
+        customerRule:
+          type: string
+          description: Full refund before the start or at least 86400 seconds before it, respectively.
+          enum: [before_start, at_least_24_hours_before]
+        firstUseAt: {$ref: '#/components/schemas/AvailabilityMinute'}
+    CancellationReceipt:
+      type: object
+      additionalProperties: false
+      required: [currency, feeMinor, refundMinor, acceptedAt]
+      properties:
+        currency: {type: string, minLength: 3, maxLength: 3, pattern: '^[A-Z]{3}$'}
+        feeMinor: {$ref: '#/components/schemas/CartAmountMinor'}
+        refundMinor: {$ref: '#/components/schemas/CartAmountMinor'}
+        acceptedAt:
+          type: string
+          description: UTC time of acceptance with six fractional digits. This is not a refund timestamp.
+          minLength: 27
+          maxLength: 27
+          pattern: '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9][.][0-9]{6}Z$'
+    ReservationPage:
+      type: object
+      additionalProperties: false
+      required: [reservations]
+      properties:
+        reservations:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/ReservationSummary'}
+        nextBefore: {type: string, format: uuid}
+    ReservationSummary:
+      type: object
+      additionalProperties: false
+      required: [reservationID, facilityID, holdID, status, paymentStatus, createdAt, expiresAt, currency, totalMinor]
+      properties:
+        reservationID: {type: string, format: uuid}
+        facilityID: {type: string, format: uuid}
+        holdID: {type: string, format: uuid}
+        status: {type: string, enum: [pending_payment, cancelled, expired]}
+        paymentStatus: {type: string, enum: [not_started]}
+        createdAt: {$ref: '#/components/schemas/InventoryHoldTimestamp'}
+        expiresAt: {$ref: '#/components/schemas/InventoryHoldTimestamp'}
+        currency: {type: string, minLength: 3, maxLength: 3, pattern: '^[A-Z]{3}$'}
+        totalMinor: {$ref: '#/components/schemas/CartAmountMinor'}
+    ReservationDetail:
+      type: object
+      additionalProperties: false
+      required: [reservation, items]
+      properties:
+        reservation: {$ref: '#/components/schemas/ReservationSummary'}
+        items:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: {$ref: '#/components/schemas/ReservationLine'}
+    ReservationHistoryPage:
+      type: object
+      additionalProperties: false
+      required: [scope, reservations]
+      properties:
+        scope: {$ref: '#/components/schemas/ReservationHistoryScope'}
+        reservations:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/ReservationHistoryEntry'}
+        nextBefore: {type: string, format: uuid}
+    ReservationHistoryScope:
+      type: string
+      description: Distinguishes even an empty history page from a page of reservations before checkout.
+      enum: [history]
+    ReservationHistoryEntry:
+      type: object
+      additionalProperties: false
+      required: [reservationID, facilityID, holdID, status, paymentStatus, refundStatus, needsReview, actions,
+                 createdAt, expiresAt, currency, totalMinor]
+      properties:
+        reservationID: {type: string, format: uuid}
+        facilityID: {type: string, format: uuid}
+        holdID: {type: string, format: uuid}
+        status:
+          type: string
+          description: >-
+            processing means checkout or a refund is still being verified.
+            awaiting_confirmation means payment arrived but the booking is not confirmed.
+            under_review means the saved records do not support a more specific state.
+          enum: [pending_payment, processing, awaiting_confirmation, confirmed, expired, cancelled, under_review]
+        paymentStatus: {type: string, enum: [not_started, checkout_started, processing, paid, expired, unknown]}
+        refundStatus:
+          type: string
+          description: A cancelled booking stays pending until the matching refund is verified.
+          enum: [none, not_required, pending, succeeded, failed]
+        needsReview:
+          type: boolean
+          description: Staff must check the records. A verified refund can still be shown as succeeded.
+        actions:
+          type: array
+          description: >-
+            Operations available at the time of reading. Checkout is offered only with a
+            configured gateway that accepts the saved amount, currency and deadline.
+            Empty when needsReview is true.
+          maxItems: 2
+          uniqueItems: true
+          items: {type: string, enum: [start_checkout, resume_checkout, cancel_hold, preview_cancellation]}
+        createdAt: {$ref: '#/components/schemas/InventoryHoldTimestamp'}
+        expiresAt: {$ref: '#/components/schemas/InventoryHoldTimestamp'}
+        currency: {type: string, minLength: 3, maxLength: 3, pattern: '^[A-Z]{3}$'}
+        totalMinor: {$ref: '#/components/schemas/CartAmountMinor'}
+    ReservationHistoryDetail:
+      type: object
+      additionalProperties: false
+      required: [scope, reservation, items]
+      properties:
+        scope: {$ref: '#/components/schemas/ReservationHistoryScope'}
+        reservation: {$ref: '#/components/schemas/ReservationHistoryEntry'}
+        items:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: {$ref: '#/components/schemas/ReservationLine'}
+    ReservationLine:
+      type: object
+      additionalProperties: false
+      required: [productID, productName, startsAt, endsAt, quantity, unitPriceMinor, totalMinor]
+      properties:
+        productID: {type: string, format: uuid}
+        productName: {type: string, minLength: 1, maxLength: 200}
+        startsAt: {$ref: '#/components/schemas/InventoryHoldTimestamp'}
+        endsAt: {$ref: '#/components/schemas/InventoryHoldTimestamp'}
+        quantity: {type: integer, minimum: 1, maximum: 2147483647, description: Billing units saved at reservation creation.}
+        unitPriceMinor: {$ref: '#/components/schemas/CartAmountMinor'}
+        totalMinor: {$ref: '#/components/schemas/CartAmountMinor'}
+    ReservationRequest:
+      type: object
+      additionalProperties: false
+      required: [holdID]
+      properties:
+        holdID: {type: string, format: uuid}
+    PendingReservation:
+      type: object
+      additionalProperties: false
+      required: [reservationID, facilityID, holdID, status, paymentStatus, expiresAt, currency, totalMinor]
+      properties:
+        reservationID: {type: string, format: uuid}
+        facilityID: {type: string, format: uuid}
+        holdID: {type: string, format: uuid}
+        status: {type: string, enum: [pending_payment]}
+        paymentStatus: {type: string, enum: [not_started]}
+        expiresAt: {$ref: '#/components/schemas/InventoryHoldTimestamp'}
+        currency: {type: string, minLength: 3, maxLength: 3, pattern: '^[A-Z]{3}$'}
+        totalMinor: {$ref: '#/components/schemas/CartAmountMinor'}
+    InventoryHoldRequest:
+      type: object
+      additionalProperties: false
+      required: [quoteID]
+      properties:
+        quoteID: {type: string, format: uuid}
+    InventoryHoldResponse:
+      type: object
+      additionalProperties: false
+      required: [facilityID, quoteID, holdID, createdAt, expiresAt]
+      properties:
+        facilityID: {type: string, format: uuid}
+        quoteID: {type: string, format: uuid}
+        holdID: {type: string, format: uuid}
+        createdAt: {$ref: '#/components/schemas/InventoryHoldTimestamp'}
+        expiresAt: {$ref: '#/components/schemas/InventoryHoldTimestamp'}
+    InventoryHoldTimestamp:
+      type: string
+      description: UTC whole second. The hold includes createdAt and excludes expiresAt.
+      minLength: 20
+      maxLength: 20
+      pattern: '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$'
+    InventoryHoldConflict:
+      type: object
+      additionalProperties: false
+      required: [type, title, status]
+      properties:
+        type: {type: string, enum: ['about:blank']}
+        title: {type: string, enum: [Conflict]}
+        status: {type: integer, enum: [409]}
+    CartQuoteRequest:
+      type: object
+      additionalProperties: false
+      required: [people, items]
+      properties:
+        people: {type: integer, minimum: 1, maximum: 2147483647}
+        items:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: {$ref: '#/components/schemas/CartQuoteItemRequest'}
+    CartQuoteItemRequest:
+      type: object
+      additionalProperties: false
+      required: [productID, startsAt, endsAt, tents]
+      properties:
+        productID: {type: string, format: uuid}
+        startsAt: {$ref: '#/components/schemas/AvailabilityMinute'}
+        endsAt: {$ref: '#/components/schemas/AvailabilityMinute'}
+        tents: {type: integer, minimum: 0, maximum: 2147483647}
+    CartQuoteResponse:
+      type: object
+      additionalProperties: false
+      required: [facilityID, quoteID, people, issuedAt, expiresAt, currency, totalMinor, guaranteed, items]
+      properties:
+        facilityID: {type: string, format: uuid}
+        quoteID: {type: string, format: uuid}
+        people: {type: integer, minimum: 1, maximum: 2147483647}
+        issuedAt: {$ref: '#/components/schemas/CartQuoteTimestamp'}
+        expiresAt: {$ref: '#/components/schemas/CartQuoteTimestamp'}
+        currency: {type: string, minLength: 3, maxLength: 3, pattern: '^[A-Z]{3}$'}
+        totalMinor: {$ref: '#/components/schemas/CartAmountMinor'}
+        guaranteed: {type: boolean, const: false}
+        items:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items: {$ref: '#/components/schemas/CartQuoteItem'}
+    CartQuoteItem:
+      type: object
+      additionalProperties: false
+      required: [productID, kind, startsAt, endsAt, tents, unitPriceMinor, units, totalMinor]
+      properties:
+        productID: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/ProductKind'}
+        startsAt: {$ref: '#/components/schemas/AvailabilityMinute'}
+        endsAt: {$ref: '#/components/schemas/AvailabilityMinute'}
+        tents: {type: integer, minimum: 0, maximum: 2147483647}
+        unitPriceMinor: {$ref: '#/components/schemas/CartAmountMinor'}
+        units: {type: string, minLength: 1, maxLength: 19, pattern: '^[1-9][0-9]{0,18}(?![\s\S])'}
+        totalMinor: {$ref: '#/components/schemas/CartAmountMinor'}
+    CartAmountMinor:
+      type: string
+      description: Nonnegative Int64 value in minor currency units, encoded as decimal digits for exact transport.
+      minLength: 1
+      maxLength: 19
+      pattern: '^(0|[1-9][0-9]{0,18})(?![\s\S])'
+    CartQuoteTimestamp:
+      type: string
+      description: UTC whole second. The quote is valid from issuedAt up to but excluding expiresAt.
+      minLength: 20
+      maxLength: 20
+      pattern: '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$'
+    ProductKind:
+      type: string
+      enum: [private_sauna, shared_sauna, day_tent, overnight_tent]
+    AvailabilityMinute:
+      type: string
+      minLength: 20
+      maxLength: 20
+      pattern: '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:00Z$'
+    StaffFacility:
+      type: object
+      additionalProperties: false
+      required: [id, name, role]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, minLength: 1}
+        role: {type: string, enum: [owner, manager, staff]}
+    StaffFacilityPage:
+      type: object
+      additionalProperties: false
+      required: [facilities]
+      properties:
+        facilities: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/StaffFacility'}}
+        next: {type: string, format: uuid}
+    FacilityResource:
+      type: object
+      additionalProperties: false
+      required: [id, kind, name, capacity, enabled]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [sauna, tent]}
+        name: {type: string, minLength: 1, maxLength: 200}
+        capacity: {type: integer, minimum: 1, maximum: 2147483647}
+        enabled: {type: boolean}
+    FacilityResourcePage:
+      type: object
+      additionalProperties: false
+      required: [resources]
+      properties:
+        resources: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/FacilityResource'}}
+        next: {type: string, format: uuid}
+    RecordedInstant:
+      type: string
+      description: UTC time with six fractional digits. Stored times outside the years 1 to 9999 appear as the nearest of these limits.
+      minLength: 27
+      maxLength: 27
+      pattern: '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9][.][0-9]{6}Z$'
+    InventoryBlockReason:
+      type: string
+      enum: [maintenance, flood, weather, other]
+    InventoryBlockScope:
+      type: string
+      enum: [resource, facility]
+    InventoryBlockRequest:
+      type: object
+      additionalProperties: false
+      description: The scope is explicit so that a missing resourceID cannot close the whole facility.
+      required: [scope, startsAt, endsAt, reason]
+      properties:
+        scope: {$ref: '#/components/schemas/InventoryBlockScope'}
+        resourceID: {type: string, format: uuid, description: Required for the resource scope and rejected for the facility scope.}
+        startsAt: {$ref: '#/components/schemas/AvailabilityMinute'}
+        endsAt: {$ref: '#/components/schemas/AvailabilityMinute'}
+        reason: {$ref: '#/components/schemas/InventoryBlockReason'}
+    InventoryBlock:
+      type: object
+      additionalProperties: false
+      required: [id, facilityID, scope, startsAt, endsAt]
+      properties:
+        id: {type: string, format: uuid}
+        facilityID: {type: string, format: uuid}
+        scope: {$ref: '#/components/schemas/InventoryBlockScope'}
+        resourceID: {type: string, format: uuid}
+        startsAt: {$ref: '#/components/schemas/RecordedInstant'}
+        endsAt: {$ref: '#/components/schemas/RecordedInstant'}
+        registration: {$ref: '#/components/schemas/InventoryBlockRegistration'}
+        release: {$ref: '#/components/schemas/InventoryBlockRelease'}
+    InventoryBlockRegistration:
+      type: object
+      additionalProperties: false
+      description: Missing when the stop was written without a record.
+      required: [reason, recordedAt]
+      properties:
+        reason: {$ref: '#/components/schemas/InventoryBlockReason'}
+        recordedAt: {$ref: '#/components/schemas/RecordedInstant'}
+    InventoryBlockRelease:
+      type: object
+      additionalProperties: false
+      description: recordedAt is missing when the stop was released without a record.
+      required: [releasedAt]
+      properties:
+        releasedAt: {$ref: '#/components/schemas/RecordedInstant'}
+        recordedAt: {$ref: '#/components/schemas/RecordedInstant'}
+    InventoryBlockPage:
+      type: object
+      additionalProperties: false
+      required: [blocks]
+      properties:
+        blocks: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/InventoryBlock'}}
+        next: {type: string, format: uuid}
+    AffectedBooking:
+      type: object
+      additionalProperties: false
+      required: [id, expired, allocations]
+      properties:
+        id: {type: string, format: uuid, description: The hold, or the allocation if it has no hold.}
+        hold: {$ref: '#/components/schemas/AffectedHold'}
+        reservation: {$ref: '#/components/schemas/AffectedReservation'}
+        expiresAt: {$ref: '#/components/schemas/RecordedInstant'}
+        expired: {type: boolean, description: The deadline has passed and the allocation only awaits cleanup.}
+        allocations: {type: array, minItems: 1, items: {$ref: '#/components/schemas/AffectedAllocation'}}
+    AffectedHold:
+      type: object
+      additionalProperties: false
+      required: [id, state]
+      properties:
+        id: {type: string, format: uuid}
+        state: {type: string, enum: [held, pending_payment, confirmed, expired, cancelled]}
+    AffectedReservation:
+      type: object
+      additionalProperties: false
+      required: [id, status]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, enum: [draft, pending_payment, confirmed, cancelled, expired]}
+    AffectedAllocation:
+      type: object
+      additionalProperties: false
+      required: [productID, productKind, resourceID, startsAt, endsAt, count]
+      properties:
+        productID: {type: string, format: uuid}
+        productKind: {$ref: '#/components/schemas/ProductKind'}
+        resourceID: {type: string, format: uuid}
+        startsAt: {$ref: '#/components/schemas/RecordedInstant'}
+        endsAt: {$ref: '#/components/schemas/RecordedInstant'}
+        count: {type: integer, minimum: 1, description: 'People for a shared sauna, otherwise 1.'}
+    AffectedBookingPage:
+      type: object
+      additionalProperties: false
+      required: [bookings]
+      properties:
+        bookings: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AffectedBooking'}}
+        next: {type: string, format: uuid}
+    AvailabilityUnit:
+      type: string
+      enum: [seats, resources]
+    AvailabilityStatus:
+      type: string
+      enum: [available, sold_out, closed, party_too_large]
+      description: >-
+        available means the requested party fits. sold_out means too few seats or no whole resources remain.
+        closed covers intervals outside the sale schedule, missing rules or a facility closure.
+        party_too_large means the party exceeds the product's guest limit.
+    ProductAvailability:
+      type: object
+      additionalProperties: false
+      required: [remaining, unit, status, guaranteed]
+      properties:
+        remaining: {type: integer, minimum: 0, maximum: 9007199254740991}
+        unit: {$ref: '#/components/schemas/AvailabilityUnit'}
+        status: {$ref: '#/components/schemas/AvailabilityStatus'}
+        guaranteed: {type: boolean, const: false}
+    ProductOffering:
+      type: object
+      additionalProperties: false
+      required: [facilityID, id, name, kind, capacity, minimumDurationMinutes, maximumDurationMinutes, minimumNights, maximumNights, published]
+      properties:
+        facilityID: {type: string, format: uuid}
+        id: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 200}
+        kind: {$ref: '#/components/schemas/ProductKind'}
+        capacity: {type: integer, minimum: 1, maximum: 2147483647}
+        minimumDurationMinutes: {type: integer, minimum: 1, maximum: 2147483647}
+        maximumDurationMinutes: {type: integer, minimum: 1, maximum: 2147483647}
+        minimumNights: {type: integer, minimum: 0, maximum: 2147483647}
+        maximumNights: {type: integer, minimum: 0, maximum: 2147483647}
+        published: {type: boolean}
+    ProductOfferings:
+      type: object
+      additionalProperties: false
+      required: [products]
+      properties:
+        products:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/ProductOffering'}
+    ProductOfferingRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, capacity, minimumDurationMinutes, maximumDurationMinutes, minimumNights, maximumNights, published]
+      properties:
+        kind: {$ref: '#/components/schemas/ProductKind'}
+        capacity: {type: integer, minimum: 1, maximum: 2147483647}
+        minimumDurationMinutes: {type: integer, minimum: 1, maximum: 2147483647}
+        maximumDurationMinutes: {type: integer, minimum: 1, maximum: 2147483647}
+        minimumNights: {type: integer, minimum: 0, maximum: 2147483647}
+        maximumNights: {type: integer, minimum: 0, maximum: 2147483647}
+        published: {type: boolean}
+    LocalFacilityProduct:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 200}
+    LocalFacilityProducts:
+      type: object
+      additionalProperties: false
+      required: [products]
+      properties:
+        products:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/LocalFacilityProduct'}
+    LocalFacilityRename:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+    LocalFacilityProblem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status]
+      properties:
+        type: {type: string, enum: ['about:blank']}
+        title: {type: string, enum: ['Bad Request', Unauthorized, Forbidden, 'Not Found', 'Payload Too Large', 'Too Many Requests', 'Service Unavailable']}
+        status: {type: integer, enum: [400, 401, 403, 404, 413, 429, 503]}
     Health:
       type: object
       additionalProperties: false
@@ -1202,6 +2710,11 @@ components:
           items:
             $ref: '#/components/schemas/ManagedPasskey'
   securitySchemes:
+    StripeSignature:
+      type: apiKey
+      in: header
+      name: Stripe-Signature
+      description: Single signed delivery header with one timestamp and at least one matching v1 signature. Maximum 8192 bytes.
     CustomerSession:
       type: apiKey
       in: cookie

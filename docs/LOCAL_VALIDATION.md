@@ -54,3 +54,9 @@ Synthetic browser tests cover lost replies, refusals, role changes, facility swi
 Chromium ran against the production build, the sauna-api executable and a disposable PostgreSQL 18.6 with synthetic accounts and sessions. One manager changed a price. A second page of the same account still showed the old price, was refused, read the new price and then applied its own change. The history showed both changes. A staff member could read the price but had no controls, and the API answered 404 to a direct change and to a request for the other facility. The equipment stops were checked again after the shared code moved. Passkey sign-in was not part of this check.
 
 Synthetic browser tests cover lost replies, conflicts, invalid amounts, unrecorded changes, paging, role differences and session loss at desktop and emulated mobile widths.
+
+## Opening days and sales rules (Admin Web #69, 2026-12-27 JST)
+
+Chromium ran against the production build, the sauna-api executable and a disposable PostgreSQL 18.6 with synthetic accounts and sessions. A manager set the first rule of a shared sauna together with 365 opening days. A second page of the same account still showed the old state, was refused, read the new state and then closed one day. The history showed both changes. A staff member could read the schedule but had no controls, and the API answered 404 to a direct change and to a request for the other facility. The price screen was checked again after its product flow became shared code. Passkey sign-in was not part of this check.
+
+Synthetic browser tests cover lost replies, conflicts before and after the review, dates that pass while the page is open, half-typed dates, day tents without a rule, paging and role differences at desktop and emulated mobile widths.

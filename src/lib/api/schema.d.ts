@@ -600,6 +600,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/facilities/{facilityID}/products/{productID}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the sales rule and opening days
+         * @description Owners, managers and staff may read. Both dates are included and span at most 366 days. Days are calendar days in Asia/Tokyo. Days that are not listed are closed. All values belong to the returned revision. Unknown and foreign products share a fixed 404. Unknown and duplicate query parameters and an Idempotency-Key are rejected.
+         */
+        get: operations["staffGetProductSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/products/{productID}/schedule-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List recorded schedule changes, newest first
+         * @description Owners, managers and staff may read. The reply does not say who made a change. An empty list does not prove that the schedule never changed. A change is never split between pages. Pass next as before to read older entries. Unknown and duplicate query parameters and an Idempotency-Key are rejected.
+         */
+        get: operations["staffListScheduleChanges"];
+        put?: never;
+        /**
+         * Change the sales rule, opening days, or both
+         * @description Owners and managers only. Send the revision from the last read. If it is no longer current, nothing changes and the reply is 409. Everything in the request applies together or not at all. Days that are not named stay as they are. Past days and days that do not exist are rejected. The first opening day needs a rule in the same or an earlier request, and a rule needs the conditions of the product. Existing holds, reservations and payments do not change. Older quotes that no longer fit cannot be held. Values that are already current return the same revision without a new entry. After a lost reply, read the schedule again. Do not resend automatically. Query parameters, an Idempotency-Key and unknown or duplicate JSON keys are rejected.
+         */
+        post: operations["staffChangeProductSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/facilities/{facilityID}/cart-quotes": {
         parameters: {
             query?: never;
@@ -1102,6 +1146,72 @@ export interface components {
         };
         ProductPriceChangePage: {
             changes: components["schemas"]["ProductPriceChange"][];
+            next?: number;
+        };
+        /** @description A calendar day in Asia/Tokyo from 2000 to 2100. */
+        ScheduleDay: string;
+        OpeningHours: {
+            /** @description Minutes after midnight in Asia/Tokyo. */
+            opensMinute: number;
+            /** @description Later than opensMinute. 1440 is the following midnight. */
+            closesMinute: number;
+        };
+        /** @description Saunas use slotMinutes. Overnight tents use both times. Day tents use no field. */
+        ProductSalesRule: {
+            slotMinutes?: number;
+            checkInMinute?: number;
+            checkOutMinute?: number;
+        };
+        ProductOpenDay: {
+            day: components["schemas"]["ScheduleDay"];
+            opensMinute: number;
+            closesMinute: number;
+        };
+        ProductSchedule: {
+            kind: components["schemas"]["ProductKind"];
+            /** @description Number of the newest recorded change. 0 without changes. */
+            revision: number;
+            today: components["schemas"]["ScheduleDay"];
+            rule?: components["schemas"]["ProductSalesRule"];
+            openDays: components["schemas"]["ProductOpenDay"][];
+        };
+        /** @description An open day needs both minutes. A closed day must have neither. */
+        ProductDayRequest: {
+            day: components["schemas"]["ScheduleDay"];
+            /** @enum {string} */
+            status: "open" | "closed";
+            opensMinute?: number;
+            closesMinute?: number;
+        };
+        /** @description Needs a rule, days, or both. Each day may appear once. */
+        ProductScheduleRequest: {
+            expectedRevision: number;
+            rule?: components["schemas"]["ProductSalesRule"];
+            days?: components["schemas"]["ProductDayRequest"][];
+        };
+        ProductScheduleResult: {
+            revision: number;
+            /** @description Unreleased holds and staff allocations of this product that overlap the changed days and have not ended. After a rule change, all that have not ended. They stay as they are. Missing if nothing changed. */
+            remainingAllocations?: number;
+        };
+        /** @description A missing value means that the day was or is closed. */
+        ProductDayChange: {
+            day: components["schemas"]["ScheduleDay"];
+            previous?: components["schemas"]["OpeningHours"];
+            current?: components["schemas"]["OpeningHours"];
+        };
+        ProductRuleChange: {
+            previous?: components["schemas"]["ProductSalesRule"];
+            current: components["schemas"]["ProductSalesRule"];
+        };
+        ProductScheduleChange: {
+            revision: number;
+            recordedAt: components["schemas"]["RecordedInstant"];
+            rule?: components["schemas"]["ProductRuleChange"];
+            days: components["schemas"]["ProductDayChange"][];
+        };
+        ProductScheduleChangePage: {
+            changes: components["schemas"]["ProductScheduleChange"][];
             next?: number;
         };
         StaffFacility: {
@@ -3117,6 +3227,122 @@ export interface operations {
             401: components["responses"]["LocalFacilityUnauthorized"];
             403: components["responses"]["LocalFacilityForbidden"];
             404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffGetProductSchedule: {
+        parameters: {
+            query: {
+                from: components["schemas"]["ScheduleDay"];
+                through: components["schemas"]["ScheduleDay"];
+            };
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current rule and the open days in the range. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductSchedule"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffListScheduleChanges: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before?: number;
+            };
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductScheduleChangePage"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffChangeProductSchedule: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description The revision after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductScheduleResult"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description The revision is no longer the one that was read. Nothing changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
             413: components["responses"]["LocalFacilityTooLarge"];
             429: components["responses"]["LocalFacilityRateLimited"];
             503: components["responses"]["LocalFacilityUnavailable"];

@@ -1,7 +1,7 @@
 import createClient from 'openapi-fetch';
 import type { z } from 'zod';
 import type { paths } from '#lib/api/schema.js';
-import { facilityPageSchema, type Facility } from './schemas.js';
+import { facilityPageSchema, productListSchema, type Facility, type Product } from './schemas.js';
 
 export class StaffFailure extends Error {
 	constructor(readonly status: number) {
@@ -10,7 +10,11 @@ export class StaffFailure extends Error {
 }
 
 /** The parts that every staff screen shares. Each screen has its own proxy with its own routes. */
-export function staffClient(screen: 'stops' | 'prices', csrfToken: string, signal: AbortSignal) {
+export function staffClient(
+	screen: 'stops' | 'prices' | 'schedule',
+	csrfToken: string,
+	signal: AbortSignal
+) {
 	const api = createClient<paths>({
 		baseUrl: `${window.location.origin}/${screen}/api`,
 		credentials: 'same-origin',
@@ -48,5 +52,13 @@ export function staffClient(screen: 'stops' | 'prices', csrfToken: string, signa
 			);
 			return { items: facilities, next };
 		});
-	return { api, header, change, read, all, facilities };
+	/** The API lists at most 100 products and cannot continue from there. */
+	const products = async (facilityID: string): Promise<Product[]> =>
+		read(
+			await api.GET('/staff/facilities/{facilityID}/products', {
+				params: { path: { facilityID }, header, query: { limit: 100 } }
+			}),
+			productListSchema
+		).products;
+	return { api, header, change, read, all, facilities, products };
 }

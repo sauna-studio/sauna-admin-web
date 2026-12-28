@@ -1,11 +1,6 @@
 import { z } from 'zod';
-import {
-	priceChangePageSchema,
-	priceRequestSchema,
-	priceSchema,
-	productListSchema
-} from '#lib/prices/schemas.js';
-import { facilityPageSchema, guid } from '#lib/staff/schemas.js';
+import { priceChangePageSchema, priceRequestSchema, priceSchema } from '#lib/prices/schemas.js';
+import { facilityPageSchema, guid, productListSchema } from '#lib/staff/schemas.js';
 import { limitQuery, proxyStaff, type Target } from './staff-proxy.js';
 
 const listQuery = z.strictObject({ limit: limitQuery });

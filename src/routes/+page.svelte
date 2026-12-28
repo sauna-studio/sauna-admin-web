@@ -43,7 +43,7 @@
 			施設を支える、<br />ひとつの場所。
 		</h1>
 		<p class="mt-6 max-w-xl text-base leading-8 text-muted-foreground">
-			設備の停止と商品の単価を扱えます。予約とシフトの管理は準備中です。
+			設備の停止、商品の単価、営業日を扱えます。予約とシフトの管理は準備中です。
 		</p>
 		<div class="mt-8 flex flex-wrap items-center gap-3">
 			<Button href={resolve('/auth')}>
@@ -54,6 +54,9 @@
 			</Button>
 			<Button variant="outline" href={resolve('/prices')}>
 				<JapaneseYen aria-hidden="true" class="size-4" /> 商品の単価
+			</Button>
+			<Button variant="outline" href={resolve('/schedule')}>
+				<CalendarDays aria-hidden="true" class="size-4" /> 営業日と販売規則
 			</Button>
 		</div>
 		<p class="mt-3 text-sm text-muted-foreground">

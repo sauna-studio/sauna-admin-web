@@ -5,18 +5,13 @@
 	import { amount } from '#lib/prices/money.js';
 	import { Prices } from '#lib/prices/prices.svelte.js';
 	import { focus, settle } from '#lib/staff/focus.js';
-	import { displayTime } from '#lib/staff/labels.js';
+	import { displayTime, productName } from '#lib/staff/labels.js';
+	import ProductSelect from '#lib/staff/product-select.svelte';
 	import StaffShell from '#lib/staff/staff-shell.svelte';
 
 	const view = new Prices();
 	onMount(() => view.mount());
 	const act = (work: Promise<void>, ...rest: string[]) => settle(view, work, ...rest);
-	const locked = $derived(view.busy || view.uncertain);
-	// Names need not be unique within a facility.
-	const productName = (item: { id: string; name: string }) =>
-		view.products.some((other) => other.id !== item.id && other.name === item.name)
-			? `${item.name}（ID末尾 ${item.id.slice(-4)}）`
-			: item.name;
 	async function propose(event: SubmitEvent) {
 		event.preventDefault();
 		await focus(view.propose() ? 'proposal' : 'notice');
@@ -32,28 +27,7 @@
 	description="単価の変更は、変更した後の見積もりから使います。変更前の仮押さえ、予約、決済の価格は変わりません。"
 >
 	{#if view.facility}
-		{#if !view.products.length}
-			<p class="rounded-xl border p-5">この施設には商品がありません。</p>
-		{:else}
-			<label class="grid gap-2 text-sm font-semibold">
-				商品
-				<select
-					id="product"
-					class="min-h-11 w-full rounded-md border border-input bg-transparent px-2.5 text-base font-normal disabled:opacity-50"
-					value={view.chosen}
-					disabled={locked}
-					onchange={(event) => act(view.open(event.currentTarget.value), 'product')}
-				>
-					<option value="" disabled>商品を選んでください</option>
-					{#each view.products as item (item.id)}
-						<option value={item.id}>{productName(item)}</option>
-					{/each}
-				</select>
-			</label>
-			{#if view.products.length === 100}
-				<p class="text-sm">商品は100件まで表示します。ほかにもある場合は、ここでは選べません。</p>
-			{/if}
-		{/if}
+		<ProductSelect {view} />
 		{#if !view.canChange}
 			<p class="text-sm leading-6">単価の変更は、施設のオーナーと管理者だけが行えます。</p>
 		{/if}
@@ -61,7 +35,9 @@
 		{#if view.shown}
 			{@const { product, price, changes, next } = view.shown}
 			<section class="rounded-xl border p-5" aria-labelledby="current">
-				<h2 id="current" class="text-xl font-semibold wrap-anywhere">{productName(product)}</h2>
+				<h2 id="current" class="text-xl font-semibold wrap-anywhere">
+					{productName(product, view.products)}
+				</h2>
 				<p class="mt-3">
 					現在の単価
 					<strong class="ml-2 text-2xl wrap-anywhere tabular-nums">
@@ -92,7 +68,9 @@
 							<dt>施設</dt>
 							<dd class="min-w-0 font-semibold wrap-anywhere">{view.facility.name}</dd>
 							<dt>商品</dt>
-							<dd class="min-w-0 font-semibold wrap-anywhere">{productName(product)}</dd>
+							<dd class="min-w-0 font-semibold wrap-anywhere">
+								{productName(product, view.products)}
+							</dd>
 							<dt>変更前</dt>
 							<dd class="min-w-0 wrap-anywhere tabular-nums">
 								{amount(price.unitPriceMinor, price.currency)}

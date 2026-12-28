@@ -474,3 +474,19 @@ test('a lost role withdraws the confirmation', async ({ page }) => {
 	await expect(proposal).toHaveCount(0);
 	await expect(button('内容を確認')).toHaveCount(0);
 });
+
+test('a time that was put back does not undo a later change by someone else', async ({ page }) => {
+	const view = await open(page, { product: stay });
+	const { record, field, period, review, proposal, notice } = view;
+	await field('チェックイン').fill('16:00');
+	await field('チェックイン').fill('15:00');
+	await period('2031-01-02', '2031-01-02');
+	await field('休業にする').check();
+	record({ rule: { checkInMinute: 960, checkOutMinute: 600 } });
+	await review();
+	await expect(notice).toContainText('別の変更がありました');
+	await expect(field('チェックイン')).toHaveValue('16:00');
+	await review();
+	await expect(proposal).toContainText('9:00〜18:00 → 休業（1日）');
+	await expect(proposal).not.toContainText('チェックイン');
+});

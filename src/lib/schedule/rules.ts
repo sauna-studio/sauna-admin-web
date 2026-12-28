@@ -2,12 +2,6 @@ import { displayMinute, parseTime } from './days.js';
 import type { Rule, Schedule } from './schemas.js';
 
 export type RuleInput = { slot: string; checkIn: string; checkOut: string };
-export const kindLabels: Record<Schedule['kind'], string> = {
-	private_sauna: '貸切サウナ',
-	shared_sauna: '共用サウナ',
-	day_tent: '日帰りテント',
-	overnight_tent: '宿泊テント'
-};
 
 export function displayRule(rule?: Rule) {
 	if (!rule) return '未設定';

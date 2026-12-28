@@ -381,11 +381,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Rename a facility-scoped local staff product
-         * @description Local-only fixture membership authorization, not Workspace employment verification. Denied and missing resources share a fixed 404. Concurrent revocation follows READ COMMITTED statement snapshot semantics.
-         */
-        patch: operations["staffRenameProduct"];
+        patch?: never;
         trace?: never;
     };
     "/facilities/{facilityID}/products": {
@@ -480,11 +476,7 @@ export interface paths {
          * @description Configured product conditions only. No inventory availability, binding price, operating calendar, or facility closure policy is implied. Anonymous reads return only published products with configured valid conditions; staff reads require current facility membership and session. Technical integer bounds are not facility business defaults.
          */
         get: operations["staffGetOffering"];
-        /**
-         * staffSetOffering
-         * @description Configured product conditions only. No inventory availability, binding price, operating calendar, or facility closure policy is implied. Anonymous reads return only published products with configured valid conditions; staff reads require current facility membership and session. Technical integer bounds are not facility business defaults.
-         */
-        put: operations["staffSetOffering"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -638,6 +630,50 @@ export interface paths {
          * @description Owners and managers only. Send the revision from the last read. If it is no longer current, nothing changes and the reply is 409. Everything in the request applies together or not at all. Days that are not named stay as they are. Past days and days that do not exist are rejected. The first opening day needs a rule in the same or an earlier request, and a rule needs the conditions of the product. Existing holds, reservations and payments do not change. Older quotes that no longer fit cannot be held. Values that are already current return the same revision without a new entry. After a lost reply, read the schedule again. Do not resend automatically. Query parameters, an Idempotency-Key and unknown or duplicate JSON keys are rejected.
          */
         post: operations["staffChangeProductSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/products/{productID}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the name, conditions and publication
+         * @description Owners, managers and staff may read, also before the product is published or has conditions. All values belong to the returned revisions. An older name is returned even if it could not be set today. Unknown and foreign products share a fixed 404. Query parameters and an Idempotency-Key are rejected.
+         */
+        get: operations["staffGetProductSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/products/{productID}/settings-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List recorded settings changes, newest first
+         * @description Owners, managers and staff may read. The reply does not say who made a change. An empty list does not prove that the settings never changed. Pass next as before to read older entries. Unknown and duplicate query parameters and an Idempotency-Key are rejected.
+         */
+        get: operations["staffListSettingsChanges"];
+        put?: never;
+        /**
+         * Change the name, conditions, publication, or several of them
+         * @description Owners and managers only. Send the revision from the last read. If it is no longer current, nothing changes and the reply is 409. Everything in the request applies together or not at all. Values that are missing stay as they are. Publishing also names the price and the price and schedule revisions that the person saw, and is refused with 409 if one of them changed. It needs conditions in the same or an earlier request. If a product was marked as published without conditions, setting them must also say whether to publish it. Existing holds, reservations and payments do not change. Older quotes that no longer fit cannot be held. The kind cannot be changed. Values that are already current return the same revision without a new entry. After a lost reply, read the settings again. Do not resend automatically. Query parameters, an Idempotency-Key and unknown or duplicate JSON keys are rejected.
+         */
+        post: operations["staffChangeProductSettings"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1214,6 +1250,58 @@ export interface components {
             changes: components["schemas"]["ProductScheduleChange"][];
             next?: number;
         };
+        /** @description Nights are 0 except for overnight tents, which need at least 1. The capacity is not compared with the seats of the equipment. */
+        ProductLimits: {
+            capacity: number;
+            minimumDurationMinutes: number;
+            maximumDurationMinutes: number;
+            minimumNights: number;
+            maximumNights: number;
+        };
+        ProductSale: {
+            unitPriceMinor: components["schemas"]["CartAmountMinor"];
+            priceRevision: number;
+            scheduleRevision: number;
+        };
+        ProductSettings: {
+            kind: components["schemas"]["ProductKind"];
+            /** @description Number of the newest recorded change. 0 without changes. */
+            revision: number;
+            /** @description Whether the newest recorded change has these values. Missing without changes. False shows an unrecorded change. */
+            matchesHistory?: boolean;
+            name: string;
+            /** @description Customers see the product only if it also has conditions. */
+            published: boolean;
+            conditions?: components["schemas"]["ProductLimits"];
+            currency: string;
+            sale: components["schemas"]["ProductSale"];
+        };
+        /** @description Needs a name, conditions or publication. expectedSale is required to publish and refused otherwise. */
+        ProductSettingsRequest: {
+            expectedRevision: number;
+            /** @description Counted in Unicode scalars. Trimmed and normalized to NFC. Line breaks, control and bidirectional control characters and names without a visible character are rejected. */
+            name?: string;
+            conditions?: components["schemas"]["ProductLimits"];
+            published?: boolean;
+            expectedSale?: components["schemas"]["ProductSale"];
+        };
+        ProductSettingsValues: {
+            name: string;
+            published: boolean;
+            conditions?: components["schemas"]["ProductLimits"];
+        };
+        ProductSettingsChange: {
+            revision: number;
+            recordedAt: components["schemas"]["RecordedInstant"];
+            previous: components["schemas"]["ProductSettingsValues"];
+            current: components["schemas"]["ProductSettingsValues"];
+            /** @description False when the settings changed without a record since the preceding entry. */
+            followsPrevious: boolean;
+        };
+        ProductSettingsChangePage: {
+            changes: components["schemas"]["ProductSettingsChange"][];
+            next?: number;
+        };
         StaffFacility: {
             /** Format: uuid */
             id: string;
@@ -1358,15 +1446,6 @@ export interface components {
         ProductOfferings: {
             products: components["schemas"]["ProductOffering"][];
         };
-        ProductOfferingRequest: {
-            kind: components["schemas"]["ProductKind"];
-            capacity: number;
-            minimumDurationMinutes: number;
-            maximumDurationMinutes: number;
-            minimumNights: number;
-            maximumNights: number;
-            published: boolean;
-        };
         LocalFacilityProduct: {
             /** Format: uuid */
             id: string;
@@ -1374,9 +1453,6 @@ export interface components {
         };
         LocalFacilityProducts: {
             products: components["schemas"]["LocalFacilityProduct"][];
-        };
-        LocalFacilityRename: {
-            name: string;
         };
         LocalFacilityProblem: {
             /** @enum {string} */
@@ -2734,43 +2810,6 @@ export interface operations {
             503: components["responses"]["LocalFacilityUnavailable"];
         };
     };
-    staffRenameProduct: {
-        parameters: {
-            query?: never;
-            header: {
-                Origin: "http://localhost:5174";
-                "X-Sauna-CSRF": string;
-            };
-            path: {
-                facilityID: string;
-                productID: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LocalFacilityRename"];
-            };
-        };
-        responses: {
-            /** @description Facility product projection. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LocalFacilityProduct"];
-                };
-            };
-            400: components["responses"]["LocalFacilityBadRequest"];
-            401: components["responses"]["LocalFacilityUnauthorized"];
-            403: components["responses"]["LocalFacilityForbidden"];
-            404: components["responses"]["LocalFacilityNotFound"];
-            413: components["responses"]["LocalFacilityTooLarge"];
-            429: components["responses"]["LocalFacilityRateLimited"];
-            503: components["responses"]["LocalFacilityUnavailable"];
-        };
-    };
     getPublishedProducts: {
         parameters: {
             query?: {
@@ -2913,43 +2952,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Bounded catalog projection; missing and draft public details share a fixed404. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProductOffering"];
-                };
-            };
-            400: components["responses"]["LocalFacilityBadRequest"];
-            401: components["responses"]["LocalFacilityUnauthorized"];
-            403: components["responses"]["LocalFacilityForbidden"];
-            404: components["responses"]["LocalFacilityNotFound"];
-            413: components["responses"]["LocalFacilityTooLarge"];
-            429: components["responses"]["LocalFacilityRateLimited"];
-            503: components["responses"]["LocalFacilityUnavailable"];
-        };
-    };
-    staffSetOffering: {
-        parameters: {
-            query?: never;
-            header: {
-                Origin: "http://localhost:5174";
-                "X-Sauna-CSRF": string;
-            };
-            path: {
-                facilityID: string;
-                productID: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ProductOfferingRequest"];
-            };
-        };
         responses: {
             /** @description Bounded catalog projection; missing and draft public details share a fixed404. */
             200: {
@@ -3335,6 +3337,119 @@ export interface operations {
             403: components["responses"]["LocalFacilityForbidden"];
             404: components["responses"]["LocalFacilityNotFound"];
             /** @description The revision is no longer the one that was read. Nothing changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffGetProductSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductSettings"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffListSettingsChanges: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before?: number;
+            };
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductSettingsChangePage"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffChangeProductSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+                productID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductSettings"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description A value or revision is no longer the one that was read. Nothing changed. */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -10,10 +10,10 @@
 		monthDays,
 		weekdayNames
 	} from '#lib/schedule/days.js';
-	import { displayRule, kindLabels } from '#lib/schedule/rules.js';
+	import { displayRule } from '#lib/schedule/rules.js';
 	import { ScheduleView } from '#lib/schedule/schedule.svelte.js';
 	import { focus, settle } from '#lib/staff/focus.js';
-	import { displayTime, productName } from '#lib/staff/labels.js';
+	import { displayTime, kindLabels, productName } from '#lib/staff/labels.js';
 	import ProductSelect from '#lib/staff/product-select.svelte';
 	import StaffShell from '#lib/staff/staff-shell.svelte';
 

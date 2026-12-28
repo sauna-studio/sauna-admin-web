@@ -11,7 +11,7 @@ export class StaffFailure extends Error {
 
 /** The parts that every staff screen shares. Each screen has its own proxy with its own routes. */
 export function staffClient(
-	screen: 'stops' | 'prices' | 'schedule',
+	screen: 'stops' | 'prices' | 'schedule' | 'products',
 	csrfToken: string,
 	signal: AbortSignal
 ) {

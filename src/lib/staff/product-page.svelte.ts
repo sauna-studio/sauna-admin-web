@@ -73,10 +73,22 @@ export abstract class ProductPage<
 		throw new StaffFailure(503);
 	}
 
+	/** Drops input that the new state already contains. It could undo a later change by someone else. */
+	protected settleDraft() {}
+
+	private show(shown: Shown) {
+		this.shown = shown;
+		// The name may have changed since the list was read.
+		this.products = this.products.map((item) =>
+			item.id === shown.product.id ? shown.product : item
+		);
+		this.settleDraft();
+	}
+
 	private async readProduct(api: Client, facility: Facility, product: Product) {
 		const shown = await this.snapshot(api, facility, product);
 		return () => {
-			this.shown = shown;
+			this.show(shown);
 			this.proposal = null;
 			if (!this.uncertain) return;
 			this.uncertain = false;
@@ -173,7 +185,7 @@ export abstract class ProductPage<
 			this.saved = `${this.subject}は変更されました。`;
 			this.proposal = null;
 			this.clearDraft();
-			this.shown = result.shown;
+			this.show(result.shown);
 			this.notice = (await this.reread(api, signal, facility, product))
 				? result.done
 				: result.done + '履歴を取得できなかったため、一覧を更新してください。';

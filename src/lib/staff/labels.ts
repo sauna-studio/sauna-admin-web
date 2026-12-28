@@ -1,4 +1,4 @@
-import type { Facility, Product } from './schemas.js';
+import type { Facility, Product, ProductKind } from './schemas.js';
 
 export const roleLabels: Record<Facility['role'], string> = {
 	owner: 'オーナー',
@@ -19,3 +19,10 @@ export const productName = (item: Product, products: Product[]) =>
 	products.some((other) => other.id !== item.id && other.name === item.name)
 		? `${item.name}（ID末尾 ${item.id.slice(-4)}）`
 		: item.name;
+
+export const kindLabels: Record<ProductKind, string> = {
+	private_sauna: '貸切サウナ',
+	shared_sauna: '共用サウナ',
+	day_tent: '日帰りテント',
+	overnight_tent: '宿泊テント'
+};

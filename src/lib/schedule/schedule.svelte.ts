@@ -64,19 +64,31 @@ export class ScheduleView extends ProductPage<Client, Shown, Proposal> {
 		return '';
 	}
 
-	get ruleInput(): RuleInput {
+	private get currentRule(): RuleInput {
 		const { slotMinutes, checkInMinute, checkOutMinute } = this.shown?.schedule.rule ?? {};
 		const time = (minute?: number) => (minute === undefined ? '' : fieldTime(minute));
 		return {
 			slot: slotMinutes === undefined ? '' : String(slotMinutes),
 			checkIn: time(checkInMinute),
-			checkOut: time(checkOutMinute),
-			...this.ruleDraft
+			checkOut: time(checkOutMinute)
 		};
+	}
+
+	get ruleInput(): RuleInput {
+		return { ...this.currentRule, ...this.ruleDraft };
 	}
 
 	editRule(part: Partial<RuleInput>) {
 		this.ruleDraft = { ...this.ruleDraft, ...part };
+		this.settleDraft();
+	}
+
+	protected settleDraft() {
+		const current = this.currentRule;
+		const edited = Object.entries(this.ruleDraft ?? {}).filter(
+			([name, value]) => value !== current[name as keyof RuleInput]
+		);
+		this.ruleDraft = edited.length ? Object.fromEntries(edited) : null;
 	}
 
 	protected async snapshot(

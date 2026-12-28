@@ -1,9 +1,14 @@
 import { staffClient, StaffFailure } from '../staff/client.js';
 import {
 	affectedPageSchema,
+	bookingStateSchema,
+	cancelReceiptSchema,
 	resourcePageSchema,
 	stopPageSchema,
 	stopSchema,
+	type BookingState,
+	type CancelReceipt,
+	type CancelRequest,
 	type Resource,
 	type Stop,
 	type StopRequest
@@ -81,6 +86,30 @@ export function stopsClient(csrfToken: string, signal: AbortSignal) {
 					}
 				),
 				affectedPageSchema
+			),
+		booking: async (facilityID: string, reservationID: string): Promise<BookingState> =>
+			read(
+				await api.POST('/staff/facilities/{facilityID}/reservation-cancellations/preview', {
+					params: { path: { facilityID }, header: change },
+					body: { reservationID }
+				}),
+				bookingStateSchema
+			),
+		async cancel(facilityID: string, key: string, body: CancelRequest): Promise<CancelReceipt> {
+			const receipt = read(
+				await api.POST('/staff/facilities/{facilityID}/reservation-cancellations', {
+					params: { path: { facilityID }, header: { ...change, 'Idempotency-Key': key } },
+					body
+				}),
+				cancelReceiptSchema
+			);
+			if (
+				receipt.currency !== body.currency ||
+				receipt.refundMinor !== body.refundMinor ||
+				receipt.reason !== body.reason
 			)
+				throw new StaffFailure(503);
+			return receipt;
+		}
 	};
 }

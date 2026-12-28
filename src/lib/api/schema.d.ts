@@ -548,6 +548,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/facilities/{facilityID}/reservation-cancellations/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check whether the facility can cancel a booking
+         * @description Owners, managers and staff may read. Changes nothing and takes no locks, so the answer can be outdated when the cancellation is requested. Leaves out the customer. Unknown and foreign bookings share a fixed 404. Query parameters, an Idempotency-Key and unknown or duplicate JSON keys are rejected. The executable returns 503 without a configured cancellation connection.
+         */
+        post: operations["staffPreviewCancellation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/reservation-cancellations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a paid booking for the facility and refund all of it
+         * @description Owners and managers only. The first visit must not have started. Nobody can cancel their own booking. The refund is always the whole payment. Send the currency and amount that the person confirmed. Keep one random UUID v4 per cancellation. The same person gets the original receipt for the same request, even after the visit or the refund, while they are still an owner or manager. After a lost reply look up the original key. A 404 or 409 does not prove that an earlier request failed. Register a stop first. Otherwise the seats return to sale after the refund. Query parameters and unknown or duplicate JSON keys are rejected. The executable returns 503 without a configured cancellation connection.
+         */
+        post: operations["staffCancelBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/reservation-cancellations/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look up a cancellation by the facility without submitting again
+         * @description Owners, managers and staff may read, whoever decided. Never returns a cancellation by the customer. A 404 does not prove that an earlier request failed. This operation cannot create or change a cancellation. Query parameters, an Idempotency-Key and unknown or duplicate JSON keys are rejected. The executable returns 503 without a configured cancellation connection.
+         */
+        post: operations["staffGetCancellationReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/facilities/{facilityID}/products/{productID}/price": {
         parameters: {
             query?: never;
@@ -992,6 +1052,41 @@ export interface components {
             /** @description UTC time of acceptance with six fractional digits. This is not a refund timestamp. */
             acceptedAt: string;
         };
+        /** @description refundMinor is present only for available and accepted. For accepted it is the refund that was agreed. */
+        FacilityCancellationPreview: {
+            /**
+             * @description available means that an owner or manager can cancel now. unpaid and inactive bookings have no recorded payment. started means that the first visit has begun. own_booking belongs to the person who asked. needs_review needs individual handling, for example after a late payment, a dispute or another refund.
+             * @enum {string}
+             */
+            state: "available" | "accepted" | "unpaid" | "inactive" | "started" | "own_booking" | "needs_review";
+            currency: string;
+            totalMinor: components["schemas"]["CartAmountMinor"];
+            refundMinor?: components["schemas"]["CartAmountMinor"];
+            firstUseAt?: components["schemas"]["RecordedInstant"];
+            /** @description Present only for available. Allocations whose period the stops together do not cover completely. Their seats return to sale after the refund. */
+            uncoveredAllocations?: number;
+            /** @description UTC time of acceptance with six fractional digits. This is not a refund timestamp. */
+            acceptedAt?: string;
+            /**
+             * @description Present only for accepted.
+             * @enum {string}
+             */
+            acceptedBy?: "customer" | "facility";
+        };
+        FacilityCancellationRequest: {
+            /** Format: uuid */
+            reservationID: string;
+            reason: components["schemas"]["InventoryBlockReason"];
+            currency: string;
+            refundMinor: components["schemas"]["CartAmountMinor"];
+        };
+        FacilityCancellationReceipt: {
+            currency: string;
+            refundMinor: components["schemas"]["CartAmountMinor"];
+            reason: components["schemas"]["InventoryBlockReason"];
+            /** @description UTC time of acceptance with six fractional digits. This is not a refund timestamp. */
+            acceptedAt: string;
+        };
         ReservationPage: {
             reservations: components["schemas"]["ReservationSummary"][];
             /** Format: uuid */
@@ -1049,6 +1144,11 @@ export interface components {
             refundStatus: "none" | "not_required" | "pending" | "succeeded" | "failed";
             /** @description Staff must check the records. A verified refund can still be shown as succeeded. */
             needsReview: boolean;
+            /**
+             * @description Present only when the facility cancelled a confirmed booking. The whole amount is then due to the customer, and refundStatus reports the progress. Its absence does not show who cancelled the booking.
+             * @enum {string}
+             */
+            cancelledBy?: "facility";
             /** @description Operations available at the time of reading. Checkout is offered only with a configured gateway that accepts the saved amount, currency and deadline. Empty when needsReview is true. */
             actions: ("start_checkout" | "resume_checkout" | "cancel_hold" | "preview_cancellation")[];
             createdAt: components["schemas"]["InventoryHoldTimestamp"];
@@ -3110,6 +3210,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AffectedBookingPage"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffPreviewCancellation: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancellationPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The current state of the booking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacilityCancellationPreview"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffCancelBooking: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+                "Idempotency-Key": components["schemas"]["CancellationRequestID"];
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FacilityCancellationRequest"];
+            };
+        };
+        responses: {
+            /** @description The original acceptance. It does not establish that the refund was sent or paid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacilityCancellationReceipt"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description No acceptance confirmed for this key and these terms, including an unknown or foreign booking. Look at the booking again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffGetCancellationReceipt: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancellationReceiptRequest"];
+            };
+        };
+        responses: {
+            /** @description The original acceptance. It does not establish that the refund was sent or paid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacilityCancellationReceipt"];
                 };
             };
             400: components["responses"]["LocalFacilityBadRequest"];

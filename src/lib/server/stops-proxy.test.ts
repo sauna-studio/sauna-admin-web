@@ -255,4 +255,57 @@ describe('fixed staff stop BFF', () => {
 		);
 		expect(response.status).toBe(503);
 	});
+	it('forwards a cancellation with its key and a booking lookup without one', async () => {
+		const cancellations = `${base}/reservation-cancellations`;
+		const request = { reservationID: id(4), reason: 'flood', currency: 'JPY', refundMinor: '3200' };
+		const acceptedAt = '2031-01-01T00:00:00.000001Z';
+		const receipt = { currency: 'JPY', refundMinor: '3200', reason: 'flood', acceptedAt };
+		const available = {
+			state: 'available',
+			currency: 'JPY',
+			totalMinor: '3200',
+			refundMinor: '3200',
+			uncoveredAllocations: 0
+		};
+		const post = (suffix: string, body: object, json: object, key: string | null) =>
+			run(cancellations + suffix, {
+				method: 'POST',
+				body: JSON.stringify(body),
+				headers: { 'Idempotency-Key': key },
+				reply: Response.json(json)
+			});
+		const booking = { reservationID: id(4) };
+		const sent = await post('', request, receipt, id(9));
+		expect(sent.response.status).toBe(200);
+		expect(sent.fetcher.mock.calls[0][0]).toBe('http://127.0.0.1:8080/' + cancellations);
+		expect(new Headers(sent.fetcher.mock.calls[0][1]?.headers).get('Idempotency-Key')).toBe(id(9));
+		expect((await post('/preview', booking, available, null)).response.status).toBe(200);
+
+		for (const [suffix, body, key, status] of [
+			['', request, null, 400],
+			['', { ...request, refundMinor: '0' }, id(9), 400],
+			['', { ...request, reason: 'storm' }, id(9), 400],
+			['', { ...request, feeMinor: '0' }, id(9), 400],
+			['/preview', booking, id(9), 400],
+			['/preview', request, null, 400],
+			['/receipt', { ...booking, requestID: id(9) }, null, 404]
+		] as const) {
+			const refused = await post(suffix, body, receipt, key);
+			expect(refused.response.status).toBe(status);
+			expect(refused.fetcher).not.toHaveBeenCalled();
+		}
+		expect((await run(cancellations + '/preview')).response.status).toBe(404);
+		// Replies that would show a wrong amount, or more than staff may see, are not passed on.
+		for (const reply of [
+			{ ...available, refundMinor: '1000' },
+			{ ...available, refundMinor: undefined },
+			{ ...available, state: 'started' },
+			{ ...available, userID: id(5) },
+			{ ...available, state: 'accepted', uncoveredAllocations: undefined, acceptedAt },
+			{ state: 'needs_review', currency: 'JPY', totalMinor: '3200', acceptedBy: 'customer' }
+		])
+			expect((await post('/preview', booking, reply, null)).response.status).toBe(503);
+		const { response } = await post('', request, { ...receipt, decidedBy: id(5) }, id(9));
+		expect(response.status).toBe(503);
+	});
 });

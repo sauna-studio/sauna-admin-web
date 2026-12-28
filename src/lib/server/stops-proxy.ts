@@ -2,6 +2,10 @@ import { z } from 'zod';
 import { facilityPageSchema, guid } from '#lib/staff/schemas.js';
 import {
 	affectedPageSchema,
+	bookingSchema,
+	bookingStateSchema,
+	cancelReceiptSchema,
+	cancelRequestSchema,
 	resourcePageSchema,
 	stopPageSchema,
 	stopRequestSchema,
@@ -24,6 +28,11 @@ function route(method: string, path: string): Target | null {
 	if (!guid.safeParse(facilityID).success) return null;
 	if (resource === 'inventory-resources' && id === undefined)
 		return get ? { output: resourcePageSchema, query: pageQuery } : null;
+	if (resource === 'reservation-cancellations' && action === undefined && method === 'POST') {
+		if (id === undefined)
+			return { output: cancelReceiptSchema, input: cancelRequestSchema, idempotent: true };
+		return id === 'preview' ? { output: bookingStateSchema, input: bookingSchema } : null;
+	}
 	if (resource !== 'inventory-blocks') return null;
 	const here = (stop: Stop) => stop.facilityID.toLowerCase() === facilityID.toLowerCase();
 	const change = { output: stopSchema, belongs: (reply: unknown) => here(reply as Stop) };

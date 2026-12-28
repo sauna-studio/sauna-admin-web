@@ -4,6 +4,13 @@ import type { components } from '#lib/api/schema.js';
 type Schemas = components['schemas'];
 export const guid = z.guid();
 export const instant = z.iso.datetime({ precision: 6 });
+const maximumStored = 9_223_372_036_854_775_807n;
+/** An amount in the smallest unit of its currency. */
+export const minor = z
+	.string()
+	.regex(/^(0|[1-9][0-9]{0,18})$/)
+	.refine((value) => BigInt(value) <= maximumStored);
+export const currency = z.string().regex(/^[A-Z]{3}$/);
 /** Number of the newest recorded change of a product, or 0. */
 export const revision = z.int().min(0).max(2_147_483_647);
 
@@ -27,3 +34,6 @@ export const productListSchema = z.strictObject({
 }) satisfies z.ZodType<Schemas['LocalFacilityProducts']>;
 
 export type Product = z.infer<typeof productListSchema>['products'][number];
+
+export const productKind = z.enum(['private_sauna', 'shared_sauna', 'day_tent', 'overnight_tent']);
+export type ProductKind = z.infer<typeof productKind>;

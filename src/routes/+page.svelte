@@ -8,7 +8,8 @@
 		CalendarDays,
 		Tent,
 		Clock,
-		JapaneseYen
+		JapaneseYen,
+		Package
 	} from '@lucide/svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -43,7 +44,7 @@
 			施設を支える、<br />ひとつの場所。
 		</h1>
 		<p class="mt-6 max-w-xl text-base leading-8 text-muted-foreground">
-			設備の停止、商品の単価、営業日を扱えます。予約とシフトの管理は準備中です。
+			設備の停止と、商品の設定、単価、営業日を扱えます。予約とシフトの管理は準備中です。
 		</p>
 		<div class="mt-8 flex flex-wrap items-center gap-3">
 			<Button href={resolve('/auth')}>
@@ -51,6 +52,9 @@
 			</Button>
 			<Button variant="outline" href={resolve('/stops')}>
 				<Tent aria-hidden="true" class="size-4" /> 設備の停止
+			</Button>
+			<Button variant="outline" href={resolve('/products')}>
+				<Package aria-hidden="true" class="size-4" /> 商品の設定
 			</Button>
 			<Button variant="outline" href={resolve('/prices')}>
 				<JapaneseYen aria-hidden="true" class="size-4" /> 商品の単価

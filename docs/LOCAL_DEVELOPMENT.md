@@ -42,7 +42,7 @@ OpenAPI snapshots come from sauna-api/Sources/SaunaAPIContract/openapi.yaml. Reg
 
 ## Scope and review gates
 
-Customers can register and then sign in using a signed assertion; registration alone creates no session. Staff UI denies anonymous enrollment; authenticated users may manage only their own Passkeys. Members of a facility can also use the [equipment stops](#equipment-stops), [product prices](#product-prices) and [opening days](#opening-days-and-sales-rules). Workspace membership checks, booking management and payment remain unimplemented. Authentication does not unlock those operations. In-memory session metadata is cleared on expiry.
+Customers can register and then sign in using a signed assertion; registration alone creates no session. Staff UI denies anonymous enrollment; authenticated users may manage only their own Passkeys. Members of a facility can also use the [equipment stops](#equipment-stops), [product settings](#product-settings), [product prices](#product-prices) and [opening days](#opening-days-and-sales-rules). Workspace membership checks, booking management and payment remain unimplemented. Authentication does not unlock those operations. In-memory session metadata is cleared on expiry.
 
 See LOCAL_VALIDATION.md for actual local test evidence, including three successful real-browser repetitions per profile. Mobile Playwright means Chromium viewport emulation, not Safari/iOS validation. Safari MCP is not connected, and real platform authenticators remain unverified. Production deployment and external API authorization have not been performed.
 
@@ -82,7 +82,18 @@ Browser tests use synthetic replies. To try the real API, use a disposable datab
 - Existing holds, reservations and payments stay. After a change the page says how many holds, reservations and staff allocations overlap the changed days. It does not list or cancel them.
 - Conflicts and lost replies work as on the price page. After a conflict only the fields that the person edited keep their input.
 
-`/prices` and `/schedule` share the product selection and the change flow in `src/lib/staff/product-page.svelte.ts`. All staff screens share the session and facility handling in `src/lib/staff` and the request checks in `src/lib/server/staff-proxy.ts`. Each has its own proxy path and route list, so one screen cannot reach the operations of another.
+## Product settings
+
+`/products` lets the owners and managers of a facility change the name, the conditions (capacity, duration, nights) and the publication of a product. Staff can read them and their history. The rules are in [ADR-0058](https://github.com/sauna-studio/sauna-docs/blob/main/docs/adr/0058-product-settings-changes.md) and the [API guide](https://github.com/sauna-studio/sauna-api/blob/main/docs/LOCAL_PRODUCT_CATALOG.md#商品名利用条件公開状態の変更と履歴).
+
+- One confirmation can cover all three. It lists only what differs, and only that is sent.
+- Publishing shows the current price and sends it with the price and schedule revisions that were read. If one of them changed, the API refuses and the page reads the settings again.
+- A product that was marked as published without conditions is not visible to customers. When its conditions are set, the page asks whether to publish it.
+- The capacity of a private sauna is not compared with the seats of its equipment. The confirmation says so.
+- Existing holds, reservations and payments stay. A reservation keeps the product name from its creation.
+- Input that equals the current value is dropped, so it cannot undo a later change by someone else.
+
+`/products`, `/prices` and `/schedule` share the product selection and the change flow in `src/lib/staff/product-page.svelte.ts`. All staff screens share the session and facility handling in `src/lib/staff` and the request checks in `src/lib/server/staff-proxy.ts`. Each has its own proxy path and route list, so one screen cannot reach the operations of another.
 
 ## Passkey management
 

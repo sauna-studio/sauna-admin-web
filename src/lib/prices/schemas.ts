@@ -1,15 +1,9 @@
 import { z } from 'zod';
 import type { components } from '#lib/api/schema.js';
-import { instant, revision } from '#lib/staff/schemas.js';
+import { currency, instant, minor, revision } from '#lib/staff/schemas.js';
 
 type Schemas = components['schemas'];
 export const maximumMinor = 1_000_000_000n;
-const maximumStored = 9_223_372_036_854_775_807n;
-const minor = z
-	.string()
-	.regex(/^(0|[1-9][0-9]{0,18})$/)
-	.refine((value) => BigInt(value) <= maximumStored);
-const currency = z.string().regex(/^[A-Z]{3}$/);
 
 export const priceSchema = z
 	.strictObject({

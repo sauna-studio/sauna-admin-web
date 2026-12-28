@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { components } from '#lib/api/schema.js';
-import { instant, revision } from '#lib/staff/schemas.js';
+import { instant, productKind, revision } from '#lib/staff/schemas.js';
 import { isDay, maximumDays } from './days.js';
 
 type Schemas = components['schemas'];
@@ -17,7 +17,7 @@ const rule = z.strictObject({
 }) satisfies z.ZodType<Schemas['ProductSalesRule']>;
 
 export const scheduleSchema = z.strictObject({
-	kind: z.enum(['private_sauna', 'shared_sauna', 'day_tent', 'overnight_tent']),
+	kind: productKind,
 	revision,
 	today: day,
 	rule: rule.optional(),

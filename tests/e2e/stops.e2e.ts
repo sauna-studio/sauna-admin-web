@@ -520,7 +520,8 @@ test('no page can be framed', async ({ request }) => {
 		'/schedule',
 		'/products',
 		'/shifts',
-		'/messages'
+		'/messages',
+		'/refunds'
 	]) {
 		const headers = (await request.get(path)).headers();
 		expect(headers['x-frame-options']).toBe('DENY');

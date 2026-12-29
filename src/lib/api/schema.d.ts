@@ -575,7 +575,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List accepted cancellations and their refunds, latest first
+         * @description Owners, managers and staff may read, whoever cancelled. With attention=true only cancellations that somebody has to look at. Pass both values of next to continue. Refunds change on their own, so pages do not show one single moment. The customer, the person who decided and all payment identifiers are never included. Unknown and foreign facilities share a fixed 404. Unknown and duplicate query parameters and an Idempotency-Key are rejected. The executable returns 503 without a configured cancellation connection.
+         */
+        get: operations["staffListCancellations"];
         put?: never;
         /**
          * Cancel a paid booking for the facility and refund all of it
@@ -1291,6 +1295,39 @@ export interface components {
             reason: components["schemas"]["InventoryBlockReason"];
             currency: string;
             refundMinor: components["schemas"]["CartAmountMinor"];
+        };
+        /** @description paidAt and totalMinor help to find the payment at the provider. They do not identify it, because another payment can have the same amount and time. */
+        StaffCancellation: {
+            /** Format: uuid */
+            reservationID: string;
+            acceptedAt: components["schemas"]["RecordedInstant"];
+            /** @enum {string} */
+            acceptedBy: "customer" | "facility";
+            firstUseAt: components["schemas"]["RecordedInstant"];
+            paidAt: components["schemas"]["RecordedInstant"];
+            currency: string;
+            totalMinor: components["schemas"]["CartAmountMinor"];
+            refundMinor: components["schemas"]["CartAmountMinor"];
+            /**
+             * @description What was recorded about the refund, which is not checked again after a success. A later failure or dispute may stay unknown. succeeded remains even if one is recorded, so never show it without attention. Only succeeded has refundedAt.
+             * @enum {string}
+             */
+            refundStatus: "not_required" | "pending" | "succeeded" | "failed";
+            /**
+             * @description Present when somebody has to look at the payment. No automatic step resolves failed, dispute and needs_review. needs_review covers another refund or payment and records that contradict each other. delayed means that the refund is not confirmed 24 hours after the acceptance.
+             * @enum {string}
+             */
+            attention?: "failed" | "dispute" | "needs_review" | "delayed";
+            refundedAt?: components["schemas"]["RecordedInstant"];
+        };
+        StaffCancellationPosition: {
+            /** Format: uuid */
+            after: string;
+            afterAcceptedAt: components["schemas"]["RecordedInstant"];
+        };
+        StaffCancellationPage: {
+            cancellations: components["schemas"]["StaffCancellation"][];
+            next?: components["schemas"]["StaffCancellationPosition"];
         };
         FacilityCancellationReceipt: {
             currency: string;
@@ -3606,6 +3643,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FacilityCancellationPreview"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffListCancellations: {
+        parameters: {
+            query?: {
+                attention?: boolean;
+                limit?: number;
+                after?: string;
+                afterAcceptedAt?: components["schemas"]["RecordedInstant"];
+            };
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of accepted cancellations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffCancellationPage"];
                 };
             };
             400: components["responses"]["LocalFacilityBadRequest"];

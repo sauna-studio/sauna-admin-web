@@ -11,7 +11,7 @@ test('staff shell links to login without exposing management data', async ({ pag
 	);
 	await expect(
 		page.getByText(
-			'設備の停止、スタッフの予定と、商品の設定、単価、営業日を扱えます。予約の管理は準備中です。'
+			'利用者とのメッセージ、設備の停止、スタッフの予定と、商品の設定、単価、営業日を扱えます。予約の管理は準備中です。'
 		)
 	).toBeVisible();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(

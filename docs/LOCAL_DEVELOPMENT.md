@@ -42,11 +42,24 @@ OpenAPI snapshots come from sauna-api/Sources/SaunaAPIContract/openapi.yaml. Reg
 
 ## Scope and review gates
 
-Customers can register and then sign in using a signed assertion; registration alone creates no session. Staff UI denies anonymous enrollment; authenticated users may manage only their own Passkeys. Members of a facility can also use the [equipment stops](#equipment-stops), [product settings](#product-settings), [product prices](#product-prices), [opening days](#opening-days-and-sales-rules) and [staff entries](#staff-shifts-and-leave). Workspace membership checks, other booking management and payment remain unimplemented. Authentication does not unlock those operations. In-memory session metadata is cleared on expiry.
+Customers can register and then sign in using a signed assertion; registration alone creates no session. Staff UI denies anonymous enrollment; authenticated users may manage only their own Passkeys. Members of a facility can also use the [equipment stops](#equipment-stops), [product settings](#product-settings), [product prices](#product-prices), [opening days](#opening-days-and-sales-rules), [staff entries](#staff-shifts-and-leave) and [messages](#messages-with-customers). Workspace membership checks, other booking management and payment remain unimplemented. Authentication does not unlock those operations. In-memory session metadata is cleared on expiry.
 
 See LOCAL_VALIDATION.md for actual local test evidence, including three successful real-browser repetitions per profile. Mobile Playwright means Chromium viewport emulation, not Safari/iOS validation. Safari MCP is not connected, and real platform authenticators remain unverified. Production deployment and external API authorization have not been performed.
 
 Use branches and PRs. Review results must match the latest commit. Resolve findings, reply to review threads, and request a fresh `@codex review`; merge only after Codex reports no findings, all threads are resolved, and required CI succeeds. Review failures or usage limits are not a clean review.
+
+## Messages with customers
+
+`/messages` shows the conversations about bookings of a facility. The rules are in [ADR-0061](https://github.com/sauna-studio/sauna-docs/blob/main/docs/adr/0061-booking-messages.md) and the [API guide](https://github.com/sauna-studio/sauna-api/blob/main/docs/LOCAL_BOOKING_MESSAGES.md).
+
+- Every member of the facility can read and answer. Customers only see that the facility answered. The page names the colleague, but never the customer.
+- The list starts with the conversations that wait for a reply. A booking without messages opens by its ID, so the facility can write first. The ID stays out of the URL.
+- A reply carries the last number that the writer had in view when they began. A message that arrived by itself since then keeps waiting, unless the writer confirms that they read it. 返信不要 marks messages that need no answer, such as thanks.
+- A reply fixes one random key. After a lost answer the page locks everything else until the same reply is repeated or given up.
+- The page looks for new messages once a minute while it is visible. New messages do not replace a notice, a draft or a list with further pages. If the check finds that access ended, the page reads everything again. There are no notifications.
+- Unsent replies stay in memory per conversation until the facility or the session changes.
+
+A confirmed booking may already have an accepted cancellation, so the page warns against telling customers to come because of that state. The staff proxy at `/messages/api` forwards only the facility list and these four operations.
 
 ## Staff shifts and leave
 

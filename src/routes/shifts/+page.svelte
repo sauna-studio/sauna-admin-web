@@ -35,19 +35,29 @@
 			</p>
 		{/if}
 
-		{#if view.unsettled}
-			{@const { unsettled } = view}
-			<section class="rounded-xl bg-secondary p-5" aria-label="結果が未確認の操作">
-				<p class="text-sm leading-6">
-					{distinctLabel(unsettled, view.people)}の予定（{displayTime(unsettled.startsAt)} 〜）の変更か取消の結果が未確認です。一覧にないことは、取り消された証明になりません。
+		{#if view.unsettled.length}
+			<section class="rounded-xl bg-secondary p-5" aria-labelledby="unsettled">
+				<h2 id="unsettled" class="font-semibold">変更か取消の結果が未確認の予定</h2>
+				<p class="mt-2 text-sm leading-6">
+					一覧にないことは、取り消された証明になりません。それぞれの履歴で確認してください。
 				</p>
-				<Button
-					class="mt-4 min-h-11"
-					disabled={locked}
-					onclick={() => act(view.showHistory(unsettled), 'entry')}
-				>
-					この予定の履歴を確認
-				</Button>
+				<ul class="mt-4 grid gap-4">
+					{#each view.unsettled as shift (shift.id)}
+						<li>
+							<p id={`unsettled-${shift.id}`} class="text-sm leading-6 wrap-anywhere">
+								{distinctLabel(shift, view.people)}（{displayTime(shift.startsAt)} 〜）
+							</p>
+							<Button
+								class="mt-2 min-h-11"
+								disabled={locked}
+								aria-describedby={`unsettled-${shift.id}`}
+								onclick={() => act(view.showHistory(shift), 'entry')}
+							>
+								この予定の履歴を確認
+							</Button>
+						</li>
+					{/each}
+				</ul>
 			</section>
 		{/if}
 		{#if view.proposal}

@@ -41,8 +41,8 @@ export class ShiftsView extends StaffPage<Client> {
 	cancelling = $state.raw<Shift | null>(null);
 	history = $state.raw<{ shift: Shift; changes: ShiftChange[]; next?: number } | null>(null);
 	renaming = $state<{ member: Member; name: string } | null>(null);
-	/** An entry whose change got no reply. It stays reachable when the week changes. */
-	unsettled = $state.raw<Shift | null>(null);
+	/** Entries whose change got no reply. Each stays reachable until its history has been read. */
+	unsettled = $state.raw<Shift[]>([]);
 	days = $derived(partsByDay(this.shifts, this.first, shownDays));
 	/** Everybody whose name could be confused with another one. */
 	people = $derived([...this.members, ...this.shifts]);
@@ -56,7 +56,7 @@ export class ShiftsView extends StaffPage<Client> {
 		this.members = [];
 		this.draft = blank();
 		this.proposal = null;
-		this.unsettled = null;
+		this.unsettled = [];
 		this.closePanels();
 	}
 
@@ -319,7 +319,8 @@ export class ShiftsView extends StaffPage<Client> {
 					// Sending it again could only be refused, and that would hide whether this one arrived.
 					if (![401, 403, 404, 429].includes(status)) {
 						this.closePanels();
-						this.unsettled = shift;
+						if (shift && !this.unsettled.some(({ id }) => id === shift.id))
+							this.unsettled = [...this.unsettled, shift];
 					}
 					throw error;
 				}
@@ -357,7 +358,7 @@ export class ShiftsView extends StaffPage<Client> {
 			await this.authorize(signal);
 			this.closePanels();
 			this.proposal = null;
-			if (this.unsettled?.id === shift.id) this.unsettled = null;
+			this.unsettled = this.unsettled.filter(({ id }) => id !== shift.id);
 			this.history = { shift, ...page };
 		});
 	}

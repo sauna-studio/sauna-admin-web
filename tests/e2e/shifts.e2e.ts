@@ -305,8 +305,8 @@ test('a lost change is settled by the history instead of being sent again', asyn
 	// The entry leaves the list, but the way to its history stays.
 	state.shifts = [];
 	await button('次の週').click();
-	const unsettled = page.getByRole('region', { name: '結果が未確認の操作' });
-	await expect(unsettled).toContainText('佐藤の予定（2031-01-02 09:00');
+	const unsettled = page.getByRole('region', { name: '変更か取消の結果が未確認の予定' });
+	await expect(unsettled).toContainText('佐藤（2031-01-02 09:00 〜）');
 	await expect(unsettled).toContainText('証明になりません');
 	state.changes = [
 		{ revision: 2, changedBy: manager, changedByName: '田中', cancelled: true },
@@ -533,4 +533,38 @@ test('a refused or crowded change keeps the form, and a lost session clears it',
 	await expect(notice).toContainText('ログインが必要です');
 	await expect(notice).toContainText('結果は確認できていません');
 	await expect(panel).toHaveCount(0);
+});
+
+test('every change without a reply stays listed until its own history was read', async ({
+	page
+}) => {
+	const { state, replies, button, notice } = await open(page, {
+		shifts: [
+			entry(21),
+			entry(22, { startsAt: '2031-01-03T00:00:00Z', endsAt: '2031-01-03T08:00:00Z' })
+		]
+	});
+	const unsettled = page.getByRole('region', { name: '変更か取消の結果が未確認の予定' });
+	const cancel = page.getByRole('button', { name: '取り消す', exact: true });
+	// The first entry is tried twice and still appears once.
+	for (const index of [0, 1, 0]) {
+		await cancel.nth(index).click();
+		replies.push('lost');
+		await button('予定を取り消す').click();
+		await expect(notice).toContainText('取り消せたか確認できていません');
+	}
+	// A lost work name is not about an entry and must not push one out.
+	await button('表示名を変更').first().click();
+	await page.getByLabel('表示名（40文字まで）').fill('鈴木');
+	replies.push('lost');
+	await button('表示名を保存').click();
+	await expect(notice).toContainText('表示名を保存できたか確認できていません');
+	state.shifts = [];
+	await button('一覧を更新').click();
+	const items = unsettled.getByRole('listitem');
+	await expect(items).toContainText(['2031-01-02 09:00', '2031-01-03 09:00']);
+	await items.first().getByRole('button').click();
+	await expect(items).toContainText(['2031-01-03 09:00']);
+	await items.first().getByRole('button').click();
+	await expect(unsettled).toHaveCount(0);
 });

@@ -439,3 +439,56 @@ test('an action replaces a check that is still running', async ({ page }) => {
 	await page.clock.runFor(60_000);
 	await expect(messages).toHaveCount(5);
 });
+
+test('reading again does not count as noticing a new message while a draft is open', async ({
+	page
+}) => {
+	const { state, writes, button, notice, field, panel, messages } = await open(page, two());
+	await button(/朝のサウナ/).click();
+	await field.fill('下書き');
+	state.bookings[first].messages.push(question('更新で見える質問'));
+	await button('一覧を更新').click();
+	await expect(messages).toHaveCount(4);
+	await expect(field).toHaveValue('下書き');
+	await expect(panel).toContainText('1件届いています');
+	state.bookings[first].messages.push(question('離れている間の質問'));
+	await button('一覧に戻る').click();
+	await button(/朝のサウナ/).click();
+	await expect(field).toHaveValue('下書き');
+	await expect(panel).toContainText('2件届いています');
+	await button('返信する').click();
+	await expect(notice).toContainText('返信待ちのままです');
+	expect(writes[0].body.seenNumber).toBe(3);
+});
+
+test('a confirmation survives a check that was already running', async ({ page }) => {
+	const { state, writes, button, notice, field, panel, news } = await open(page, two());
+	await button(/朝のサウナ/).click();
+	await field.fill('下書き');
+	state.bookings[first].messages.push(question('質問'));
+	await page.clock.runFor(60_000);
+	await expect(panel).toContainText('1件届いています');
+	let release = () => {};
+	const held = new Promise<void>((resolve) => (release = resolve));
+	let checking = false;
+	await page.route(
+		'**/messages?after=4',
+		async (route) => {
+			checking = true;
+			await held;
+			await route.fallback();
+		},
+		{ times: 1 }
+	);
+	await page.clock.runFor(60_000);
+	await expect.poll(() => checking).toBe(true);
+	await button('読んだので、あわせて返信する').click();
+	const checked = page.waitForResponse('**/messages?after=4');
+	release();
+	await checked;
+	await expect(news).toHaveText('');
+	await expect(panel).not.toContainText('届いています');
+	await button('返信する').click();
+	await expect(notice).toHaveText('返信しました。');
+	expect(writes[0].body.seenNumber).toBe(4);
+});

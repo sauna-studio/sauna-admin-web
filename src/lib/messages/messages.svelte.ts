@@ -37,7 +37,7 @@ export class MessagesView extends StaffPage<Client> {
 	/** What the last check in the background found. It never replaces the notice. */
 	news = $state('');
 	/** Unsent replies of the conversations that were left. */
-	private drafts: { reservationID: string; text: string }[] = [];
+	private drafts: { reservationID: string; text: string; seen: number }[] = [];
 	private asked: boolean | null = null;
 	private checking = new AbortController();
 
@@ -86,7 +86,9 @@ export class MessagesView extends StaffPage<Client> {
 			this.conversations = page.conversations;
 			this.next = page.next ?? null;
 			this.news = '';
-			if (current) this.opened = shown(current);
+			// Reading again does not show that the writer of a draft noticed what is new.
+			const seen = this.text.trim() ? this.opened?.seen : undefined;
+			if (current) this.opened = shown(current, seen);
 		};
 	}
 
@@ -142,8 +144,9 @@ export class MessagesView extends StaffPage<Client> {
 			}
 			await this.authorize(signal);
 			this.leave();
-			this.opened = shown(page);
-			this.text = this.drafts.find((draft) => same(draft.reservationID, id))?.text ?? '';
+			const kept = this.drafts.find((draft) => same(draft.reservationID, id));
+			this.opened = shown(page, kept?.seen);
+			this.text = kept?.text ?? '';
 			this.drafts = this.drafts.filter((draft) => !same(draft.reservationID, id));
 			this.news = '';
 		});
@@ -152,7 +155,11 @@ export class MessagesView extends StaffPage<Client> {
 	private leave() {
 		const { opened, text } = this;
 		if (opened && text.trim())
-			this.drafts.push({ reservationID: opened.conversation.reservationID, text });
+			this.drafts.push({
+				reservationID: opened.conversation.reservationID,
+				text,
+				seen: opened.seen
+			});
 		this.opened = null;
 		this.text = '';
 	}
@@ -324,11 +331,12 @@ export class MessagesView extends StaffPage<Client> {
 			} else if (!opened && page.conversations.some((item) => !this.lists(item)))
 				// Replacing the list would drop the further pages that the person asked for.
 				this.news = '新しいメッセージがあります。「一覧を更新」を押すと表示します。';
-			if (opened && newer) {
+			// The person may have confirmed or begun to write meanwhile, so keep the current state.
+			if (this.opened && newer) {
 				this.opened = {
-					...opened,
+					...this.opened,
 					conversation: newer.conversation,
-					messages: [...opened.messages, ...newer.messages]
+					messages: [...this.opened.messages, ...newer.messages]
 				};
 				if (newer.messages.length) this.news = '新しいメッセージが届きました。';
 			}
@@ -342,11 +350,11 @@ export class MessagesView extends StaffPage<Client> {
 	}
 }
 
-function shown({ conversation, messages, more }: MessagePage): Open {
+function shown({ conversation, messages, more }: MessagePage, seen?: number): Open {
 	return {
 		conversation,
 		messages: messages.toReversed(),
 		hasEarlier: more,
-		seen: messages[0]?.number ?? 0
+		seen: seen ?? messages[0]?.number ?? 0
 	};
 }

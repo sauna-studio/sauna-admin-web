@@ -42,7 +42,7 @@ OpenAPI snapshots come from sauna-api/Sources/SaunaAPIContract/openapi.yaml. Reg
 
 ## Scope and review gates
 
-Customers can register and then sign in using a signed assertion; registration alone creates no session. Staff UI denies anonymous enrollment; authenticated users may manage only their own Passkeys. Members of a facility can also use the [equipment stops](#equipment-stops), [product settings](#product-settings), [product prices](#product-prices), [opening days](#opening-days-and-sales-rules), [staff entries](#staff-shifts-and-leave) and [messages](#messages-with-customers). Workspace membership checks, other booking management and payment remain unimplemented. Authentication does not unlock those operations. In-memory session metadata is cleared on expiry.
+Customers can register and then sign in using a signed assertion; registration alone creates no session. Staff UI denies anonymous enrollment; authenticated users may manage only their own Passkeys. Members of a facility can also use the [equipment stops](#equipment-stops), [product settings](#product-settings), [product prices](#product-prices), [opening days](#opening-days-and-sales-rules), [staff entries](#staff-shifts-and-leave), [messages](#messages-with-customers) and [refund status](#cancellations-and-refunds). Workspace membership checks, other booking management and payment remain unimplemented. Authentication does not unlock those operations. In-memory session metadata is cleared on expiry.
 
 See LOCAL_VALIDATION.md for actual local test evidence, including three successful real-browser repetitions per profile. Mobile Playwright means Chromium viewport emulation, not Safari/iOS validation. Safari MCP is not connected, and real platform authenticators remain unverified. Production deployment and external API authorization have not been performed.
 
@@ -60,6 +60,18 @@ Use branches and PRs. Review results must match the latest commit. Resolve findi
 - Unsent replies stay in memory per conversation until the facility or the session changes.
 
 A confirmed booking may already have an accepted cancellation, so the page warns against telling customers to come because of that state. The staff proxy at `/messages/api` forwards only the facility list and these four operations.
+
+## Cancellations and refunds
+
+`/refunds` lists accepted cancellations and what is recorded about their refunds, latest first. The rules are in the [API guide](https://github.com/sauna-studio/sauna-api/blob/main/docs/LOCAL_FACILITY_HTTP.md#返金の状況).
+
+- Every member of the facility can read it. The page cannot cancel, refund or retry anything. Cancelling stays on `/stops`.
+- It starts with the cancellations that somebody has to look at: a failed refund, a dispute, contradictory records, or no confirmed refund 24 hours after the acceptance.
+- 返金済み means that a success was confirmed at the shown time. A later failure or dispute replaces it only once the API has recorded that change, and nothing looks for such changes yet.
+- Every problem warns against refunding twice. The page cannot see a refund that somebody made by hand, and such a refund does not clear the entry.
+- The list does not refresh by itself and nobody is notified. The API returns no payment identifier, so the person who handles payments has to find the payment in Stripe by its time and amount, and make sure that it belongs to this customer.
+
+The API needs its cancellation connection, otherwise the page reports that it cannot read the list. The staff proxy at `/refunds/api` forwards only the facility list and this one read.
 
 ## Staff shifts and leave
 

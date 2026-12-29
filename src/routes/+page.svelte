@@ -5,6 +5,7 @@
 		Sun,
 		Waves,
 		LockKeyhole,
+		MessageCircle,
 		CalendarDays,
 		Tent,
 		Clock,
@@ -44,11 +45,14 @@
 			施設を支える、<br />ひとつの場所。
 		</h1>
 		<p class="mt-6 max-w-xl text-base leading-8 text-muted-foreground">
-			設備の停止、スタッフの予定と、商品の設定、単価、営業日を扱えます。予約の管理は準備中です。
+			利用者とのメッセージ、設備の停止、スタッフの予定と、商品の設定、単価、営業日を扱えます。予約の管理は準備中です。
 		</p>
 		<div class="mt-8 flex flex-wrap items-center gap-3">
 			<Button href={resolve('/auth')}>
 				<LockKeyhole aria-hidden="true" class="size-4" /> Passkeyでログイン
+			</Button>
+			<Button variant="outline" href={resolve('/messages')}>
+				<MessageCircle aria-hidden="true" class="size-4" /> 利用者とのメッセージ
 			</Button>
 			<Button variant="outline" href={resolve('/stops')}>
 				<Tent aria-hidden="true" class="size-4" /> 設備の停止

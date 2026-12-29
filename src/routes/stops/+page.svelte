@@ -15,6 +15,7 @@
 	import { displayTime } from '#lib/staff/labels.js';
 	import StaffShell from '#lib/staff/staff-shell.svelte';
 	import type { StopRequest } from '#lib/stops/schemas.js';
+	import Cancellation from '#lib/stops/cancellation.svelte';
 	import { Stops } from '#lib/stops/stops.svelte.js';
 
 	const view = new Stops();
@@ -66,7 +67,9 @@
 		{#if !view.canChange}
 			<p class="text-sm leading-6">停止の登録と解除は、施設のオーナーと管理者だけが行えます。</p>
 		{/if}
-		{#if view.proposal}
+		{#if view.cancellation}
+			<Cancellation {view} cancellation={view.cancellation} />
+		{:else if view.proposal}
 			{@const { request } = view.proposal}
 			<section class="rounded-xl border p-5" aria-labelledby="proposal">
 				<h2 id="proposal" tabindex="-1" class="text-xl font-semibold">
@@ -306,7 +309,7 @@
 				<h2 id="affected" tabindex="-1" class="text-xl font-semibold">影響する予約</h2>
 				<p class="mt-2">{target(stop)}、{period(stop)}</p>
 				<p class="mt-3 rounded-xl bg-secondary p-4 text-sm leading-6">
-					予約は取り消されていません。利用者が取消を済ませた予約も、在庫の解放が終わるまでは「確定した予約」と表示されることがあります。この一覧だけで、利用者への連絡や返金をしないでください。
+					停止を登録しただけでは、予約は取り消されていません。取消を受け付けた予約も、在庫の解放が終わるまでは「確定した予約」と表示されることがあります。この一覧だけで、利用者への連絡や返金をしないでください。予約ごとに状態を確認してください。
 				</p>
 				{#if !bookings.length}
 					<p class="mt-4 rounded-xl border p-5">
@@ -317,7 +320,10 @@
 					{#each bookings as booking (booking.id)}
 						<li class="rounded-xl border p-5">
 							<p class="font-semibold">{bookingLabel(booking)}</p>
-							<p class="mt-1 text-xs wrap-anywhere text-muted-foreground">
+							<p
+								id={`booking-${booking.reservation?.id ?? booking.id}`}
+								class="mt-1 text-xs wrap-anywhere text-muted-foreground"
+							>
 								{booking.reservation
 									? `予約ID ${booking.reservation.id}`
 									: booking.hold
@@ -338,6 +344,18 @@
 									</li>
 								{/each}
 							</ul>
+							{#if booking.reservation && ['confirmed', 'pending_payment', 'expired'].includes(booking.reservation.status)}
+								{@const { id } = booking.reservation}
+								<Button
+									variant="outline"
+									class="mt-4 min-h-11"
+									disabled={locked}
+									aria-describedby={`booking-${id}`}
+									onclick={() => act(view.review(id), 'cancellation')}
+								>
+									予約の状態を確認
+								</Button>
+							{/if}
 						</li>
 					{/each}
 				</ul>

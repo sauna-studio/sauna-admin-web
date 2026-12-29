@@ -42,7 +42,7 @@ OpenAPI snapshots come from sauna-api/Sources/SaunaAPIContract/openapi.yaml. Reg
 
 ## Scope and review gates
 
-Customers can register and then sign in using a signed assertion; registration alone creates no session. Staff UI denies anonymous enrollment; authenticated users may manage only their own Passkeys. Members of a facility can also use the [equipment stops](#equipment-stops), [product settings](#product-settings), [product prices](#product-prices) and [opening days](#opening-days-and-sales-rules). Workspace membership checks, booking management and payment remain unimplemented. Authentication does not unlock those operations. In-memory session metadata is cleared on expiry.
+Customers can register and then sign in using a signed assertion; registration alone creates no session. Staff UI denies anonymous enrollment; authenticated users may manage only their own Passkeys. Members of a facility can also use the [equipment stops](#equipment-stops), [product settings](#product-settings), [product prices](#product-prices) and [opening days](#opening-days-and-sales-rules). Workspace membership checks, other booking management and payment remain unimplemented. Authentication does not unlock those operations. In-memory session metadata is cleared on expiry.
 
 See LOCAL_VALIDATION.md for actual local test evidence, including three successful real-browser repetitions per profile. Mobile Playwright means Chromium viewport emulation, not Safari/iOS validation. Safari MCP is not connected, and real platform authenticators remain unverified. Production deployment and external API authorization have not been performed.
 
@@ -58,7 +58,9 @@ Use branches and PRs. Review results must match the latest commit. Resolve findi
 - Registering changes no reservation. The affected list can still show a booking as confirmed after the customer cancelled it.
 - The page checks the session before each operation and before it shows the result. It also checks when the tab is shown again. It clears the data when the session ends or changes, and the form when the facility changes.
 
-The staff proxy at `/stops/api` forwards only the facility and resource lists and the four stop operations to the fixed API. It checks the origin, Fetch Metadata, a single staff cookie, the CSRF token, the key, the query and the body, and validates every reply.
+From the affected bookings, any member can check the state of a confirmed or unpaid booking. Owners and managers can cancel a paid booking before the first visit, under [ADR-0059](https://github.com/sauna-studio/sauna-docs/blob/main/docs/adr/0059-facility-cancellation.md). The screen shows the full refund, warns when seats would return to sale, and says that the customer is not contacted automatically. Acceptance is never shown as a completed refund. After a lost reply the reason and the key stay fixed. The person can look at the booking again or send the same request again. The sauna-api executable has no protected cancellation connection yet, so it answers 503 to these operations.
+
+The staff proxy at `/stops/api` forwards only the facility and resource lists, the four stop operations, and the booking state and cancellation to the fixed API. It checks the origin, Fetch Metadata, a single staff cookie, the CSRF token, the key, the query and the body, and validates every reply.
 
 Browser tests use synthetic replies. To try the real API, use a disposable database with synthetic memberships and sessions. No page or API assigns a membership.
 

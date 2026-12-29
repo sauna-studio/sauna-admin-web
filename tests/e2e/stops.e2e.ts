@@ -35,6 +35,24 @@ const booking = {
 	]
 };
 
+const acceptedAt = '2031-01-01T00:30:00.000001Z';
+const available = {
+	state: 'available',
+	currency: 'JPY',
+	totalMinor: '3200',
+	refundMinor: '3200',
+	firstUseAt: '2031-01-01T01:00:00.000000Z',
+	uncoveredAllocations: 0
+};
+const cancelled = {
+	state: 'accepted',
+	currency: 'JPY',
+	totalMinor: '3200',
+	refundMinor: '3200',
+	acceptedAt,
+	acceptedBy: 'facility'
+};
+
 async function open(
 	page: Page,
 	change: { stops?: Json[]; role?: string; one?: boolean; southRole?: string } = {}
@@ -51,6 +69,7 @@ async function open(
 		],
 		stops: { [north]: change.stops ?? [], [south]: [] } as Record<string, Json[]>,
 		bookings: [booking] as unknown[],
+		preview: available as Json,
 		// Reads fail in this order before they succeed again.
 		failures: [] as number[],
 		pages: false
@@ -74,6 +93,11 @@ async function open(
 			const reply = replies.shift();
 			if (reply === 'lost') return route.abort();
 			if (reply) return route.fulfill({ json: {}, ...reply });
+			if (resource === 'reservation-cancellations') {
+				if (block === 'preview') return route.fulfill({ json: state.preview });
+				const { reason, currency, refundMinor } = body as Record<string, string>;
+				return route.fulfill({ json: { reason, currency, refundMinor, acceptedAt } });
+			}
 			const list = state.stops[facility];
 			if (action === 'release') {
 				const released = {
@@ -493,4 +517,259 @@ test('no page can be framed', async ({ request }) => {
 		expect(headers['x-frame-options']).toBe('DENY');
 		expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
 	}
+});
+
+async function openBooking(page: Page, change: { role?: string; preview?: Json } = {}) {
+	const view = await open(page, { one: true, role: change.role, stops: [stopFor(north)] });
+	if (change.preview) view.state.preview = change.preview;
+	await view.button('影響する予約を見る').click();
+	await view.button('予約の状態を確認').click();
+	const panel = page.getByRole('region', {
+		name: /予約の状態|施設都合で取り消しますか|取消の結果が未確認/
+	});
+	await expect(panel).toBeVisible();
+	return {
+		...view,
+		panel,
+		submit: view.button('予約を取り消して全額を返金'),
+		reason: page.getByRole('combobox', { name: '取消の理由' }),
+		cancellations: () =>
+			view.changes.filter((item) => item.path.endsWith('/reservation-cancellations'))
+	};
+}
+
+test('a manager cancels a booking for the facility after seeing the full refund', async ({
+	page
+}) => {
+	const { panel, submit, reason, notice, cancellations } = await openBooking(page);
+	const heading = page.getByRole('heading', { name: 'この予約を施設都合で取り消しますか？' });
+	await expect(heading).toBeFocused();
+	await expect(panel).toContainText(id(21));
+	await expect(panel).toContainText('2031-01-01 10:00（日本時間）');
+	await expect(panel).toContainText('返金予定額');
+	await expect(panel).toContainText('3,200円');
+	await expect(panel).toContainText('元に戻せません');
+	await expect(panel).toContainText('自動で連絡されません');
+	await expect(panel).not.toContainText('再び予約できるようになります');
+	// The reason of the stop is only a suggestion.
+	await expect(reason).toHaveValue('maintenance');
+	await reason.selectOption('flood');
+	expect(cancellations()).toEqual([]);
+	await submit.click();
+	await expect(notice).toContainText('予約の取消を受け付けました');
+	await expect(notice).toBeFocused();
+	await expect(notice).not.toContainText('返金しました');
+	await expect(panel).toContainText('取消を受付済み');
+	await expect(panel).toContainText('施設都合');
+	await expect(panel).toContainText('施設から連絡してください');
+	await expect(submit).toHaveCount(0);
+	expect(cancellations()).toHaveLength(1);
+	expect(cancellations()[0].body).toEqual({
+		reservationID: id(21),
+		reason: 'flood',
+		currency: 'JPY',
+		refundMinor: '3200'
+	});
+	expect(cancellations()[0].key).toMatch(/^[0-9a-f-]{36}$/);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+	expect(page.url().includes(id(21))).toBe(false);
+});
+
+test('seats that would return to sale are pointed out before the cancellation', async ({
+	page
+}) => {
+	const { panel, button, cancellations } = await openBooking(page, {
+		preview: { ...available, uncoveredAllocations: 2 }
+	});
+	await expect(panel).toContainText('2件の割当');
+	await expect(panel).toContainText('先に停止を登録してください');
+	await button('取り消さずに閉じる').click();
+	await expect(panel).toHaveCount(0);
+	expect(cancellations()).toEqual([]);
+});
+
+for (const [state, text] of [
+	['unpaid', '支払いが確認されていない'],
+	['inactive', '返金はありません'],
+	['started', '最初の利用時刻を過ぎている'],
+	['own_booking', '別のオーナーか管理者'],
+	['needs_review', '個別の対応が必要']
+])
+	test(`a booking in the state ${state} explains why it cannot be cancelled here`, async ({
+		page
+	}) => {
+		const { panel, submit } = await openBooking(page, {
+			preview: { state, currency: 'JPY', totalMinor: '3200' }
+		});
+		await expect(panel).toContainText(text);
+		await expect(panel).not.toContainText('返金予定額');
+		await expect(submit).toHaveCount(0);
+	});
+
+test("a customer's own cancellation is not shown as the facility's", async ({ page }) => {
+	const { panel, submit } = await openBooking(page, {
+		preview: { ...cancelled, refundMinor: '0', acceptedBy: 'customer' }
+	});
+	await expect(panel).toContainText('利用者都合');
+	await expect(panel).toContainText('返金なし');
+	await expect(submit).toHaveCount(0);
+});
+
+test('staff can read the state of a booking but not cancel it', async ({ page }) => {
+	const { panel, submit } = await openBooking(page, { role: 'staff' });
+	await expect(panel).toContainText('支払い済み');
+	await expect(panel).toContainText('オーナーと管理者だけ');
+	await expect(submit).toHaveCount(0);
+});
+
+test('a lost reply keeps the same request until the booking settles it', async ({ page }) => {
+	const view = await openBooking(page);
+	const { panel, submit, button, notice, replies, state, cancellations, facility } = view;
+	replies.push('lost');
+	await view.reason.selectOption('weather');
+	await submit.click();
+	await expect(notice).toContainText('確認できていません');
+	await expect(panel).toContainText('取消の結果が未確認です');
+	await expect(view.reason).toBeDisabled();
+	await expect(button('予約の状態を確認')).toBeDisabled();
+	await expect(facility).toBeDisabled();
+
+	await button('予約の状態を確認し直す').click();
+	await expect(notice).toContainText('まだ取り消されていません');
+	await expect(notice).toContainText('処理中の可能性');
+	await expect(panel).toContainText('取消の結果が未確認です');
+	expect(cancellations()).toHaveLength(1);
+
+	replies.push('lost');
+	await button('同じ内容で送り直す').click();
+	await expect(notice).toContainText('確認できていません');
+	expect(cancellations()[1]).toEqual(cancellations()[0]);
+	expect(cancellations()[1].body).toMatchObject({ reason: 'weather' });
+
+	state.preview = cancelled;
+	await button('予約の状態を確認し直す').click();
+	await expect(notice).toContainText('取消は受け付けられています');
+	await expect(panel).toContainText('取消を受付済み');
+	await expect(panel).toContainText('施設から連絡してください');
+	await expect(button('同じ内容で送り直す')).toHaveCount(0);
+	expect(cancellations()).toHaveLength(2);
+});
+
+test('closing an unconfirmed cancellation does not claim that nothing happened', async ({
+	page
+}) => {
+	const { panel, submit, button, notice, replies } = await openBooking(page);
+	replies.push({ status: 503 });
+	await submit.click();
+	await expect(panel).toContainText('取消の結果が未確認です');
+	await button('確認せずに閉じる').click();
+	await expect(notice).toContainText('受け付けられている可能性があります');
+	await expect(notice).toBeFocused();
+});
+
+test('a refused cancellation shows what happened to the booking instead', async ({ page }) => {
+	const { panel, submit, notice, replies, state } = await openBooking(page);
+	replies.push({ status: 409 });
+	state.preview = { ...cancelled, refundMinor: '0', acceptedBy: 'customer' };
+	await submit.click();
+	await expect(notice).toContainText('すでに受け付けられています');
+	await expect(panel).toContainText('利用者都合');
+	await expect(submit).toHaveCount(0);
+});
+
+test('a refused cancellation stays unconfirmed when the booking cannot be read', async ({
+	page
+}) => {
+	const { panel, submit, notice, replies } = await openBooking(page);
+	replies.push({ status: 409 }, { status: 503 });
+	await submit.click();
+	await expect(notice).toContainText('確認できていません');
+	await expect(panel).toContainText('取消の結果が未確認です');
+});
+
+test('losing the session during a cancellation asks to check the result after signing in', async ({
+	page
+}) => {
+	const { panel, submit, notice, replies } = await openBooking(page);
+	replies.push({ status: 401 });
+	await submit.click();
+	await expect(notice).toContainText('ログインが必要です');
+	await expect(notice).toContainText('結果は確認できていません');
+	await expect(panel).toHaveCount(0);
+});
+
+test('a failed look at another booking closes the one that could be cancelled', async ({
+	page
+}) => {
+	const view = await open(page, { one: true, stops: [stopFor(north)] });
+	view.state.bookings = [
+		booking,
+		{ ...booking, id: id(30), reservation: { id: id(31), status: 'confirmed' } }
+	];
+	await view.button('影響する予約を見る').click();
+	const look = view.button('予約の状態を確認');
+	await look.first().click();
+	await expect(view.button('予約を取り消して全額を返金')).toBeVisible();
+	view.replies.push({ status: 503 });
+	await look.last().click();
+	await expect(view.notice).toContainText('取得できませんでした');
+	await expect(view.button('予約を取り消して全額を返金')).toHaveCount(0);
+});
+
+test('a role that ends during an unconfirmed cancellation leaves only the lookup', async ({
+	page
+}) => {
+	const { panel, submit, button, notice, replies, state } = await openBooking(page);
+	replies.push('lost');
+	await submit.click();
+	await expect(panel).toContainText('取消の結果が未確認です');
+	state.facilities[0].role = 'staff';
+	await button('一覧を更新').click();
+	await expect(panel).toContainText('オーナーと管理者だけ');
+	await expect(button('同じ内容で送り直す')).toHaveCount(0);
+	await button('予約の状態を確認し直す').click();
+	await expect(notice).toContainText('まだ取り消されていません');
+	await expect(notice).not.toContainText('送り直しても');
+});
+
+test('a refusal says that nothing was cancelled, and a crowded service keeps an open question', async ({
+	page
+}) => {
+	const { panel, submit, button, notice, replies, state, cancellations } = await openBooking(page);
+	replies.push({ status: 429 });
+	await submit.click();
+	await expect(notice).toContainText('操作が集中しています');
+	await expect(submit).toBeEnabled();
+	replies.push({ status: 404 });
+	await submit.click();
+	await expect(notice).toContainText('権限がありません');
+	replies.push('lost');
+	await submit.click();
+	await expect(panel).toContainText('取消の結果が未確認です');
+	replies.push({ status: 429 });
+	await button('同じ内容で送り直す').click();
+	await expect(notice).toContainText('操作が集中しています');
+	await expect(panel).toContainText('取消の結果が未確認です');
+	// The visit began before the request could be accepted.
+	replies.push({ status: 409 });
+	state.preview = { state: 'started', currency: 'JPY', totalMinor: '3200' };
+	await button('同じ内容で送り直す').click();
+	await expect(notice).toContainText('予約を取り消せませんでした');
+	await expect(panel).toContainText('利用開始後');
+	expect(new Set(cancellations().map((item) => item.key)).size).toBe(1);
+});
+
+test('an invalid request and a receipt for other terms are not reported as a cancellation', async ({
+	page
+}) => {
+	const { panel, submit, notice, replies } = await openBooking(page);
+	replies.push({ status: 400 });
+	await submit.click();
+	await expect(notice).toContainText('予約を取り消せませんでした');
+	replies.push({
+		json: { currency: 'JPY', refundMinor: '1000', reason: 'maintenance', acceptedAt }
+	});
+	await submit.click();
+	await expect(notice).toContainText('確認できていません');
+	await expect(panel).toContainText('取消の結果が未確認です');
 });

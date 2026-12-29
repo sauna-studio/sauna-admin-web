@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { components } from '#lib/api/schema.js';
-import { guid, instant } from '#lib/staff/schemas.js';
+import { currency, guid, instant, minor } from '#lib/staff/schemas.js';
 
 type Schemas = components['schemas'];
 const minute = z
@@ -94,6 +94,60 @@ export const affectedPageSchema = z.strictObject({
 	next: guid.optional()
 }) satisfies z.ZodType<Schemas['AffectedBookingPage']>;
 
+export const bookingSchema = z.strictObject({ reservationID: guid }) satisfies z.ZodType<
+	Schemas['CancellationPreviewRequest']
+>;
+
+export const bookingStateSchema = z
+	.strictObject({
+		state: z.enum([
+			'available',
+			'accepted',
+			'unpaid',
+			'inactive',
+			'started',
+			'own_booking',
+			'needs_review'
+		]),
+		currency,
+		totalMinor: minor,
+		refundMinor: minor.optional(),
+		firstUseAt: instant.optional(),
+		uncoveredAllocations: z.int().min(0).optional(),
+		acceptedAt: instant.optional(),
+		acceptedBy: z.enum(['customer', 'facility']).optional()
+	})
+	.refine((booking) => {
+		const available = booking.state === 'available';
+		const accepted = booking.state === 'accepted';
+		return (
+			(booking.uncoveredAllocations !== undefined) === available &&
+			(booking.acceptedAt !== undefined) === accepted &&
+			(booking.acceptedBy !== undefined) === accepted &&
+			(booking.refundMinor !== undefined) === (available || accepted) &&
+			// The facility returns the whole payment. A partial amount would mislead the person.
+			(!(available || booking.acceptedBy === 'facility') ||
+				(booking.refundMinor === booking.totalMinor && booking.totalMinor !== '0'))
+		);
+	}) satisfies z.ZodType<Schemas['FacilityCancellationPreview']>;
+
+export const cancelRequestSchema = z.strictObject({
+	reservationID: guid,
+	reason,
+	currency,
+	refundMinor: minor.refine((value) => value !== '0')
+}) satisfies z.ZodType<Schemas['FacilityCancellationRequest']>;
+
+export const cancelReceiptSchema = z.strictObject({
+	currency,
+	refundMinor: minor,
+	reason,
+	acceptedAt: instant
+}) satisfies z.ZodType<Schemas['FacilityCancellationReceipt']>;
+
+export type BookingState = z.infer<typeof bookingStateSchema>;
+export type CancelRequest = z.infer<typeof cancelRequestSchema>;
+export type CancelReceipt = z.infer<typeof cancelReceiptSchema>;
 export type Resource = z.infer<typeof resourcePageSchema>['resources'][number];
 export type Stop = z.infer<typeof stopSchema>;
 export type StopRequest = z.infer<typeof stopRequestSchema>;

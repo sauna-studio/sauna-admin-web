@@ -1,4 +1,4 @@
-import type { AffectedBooking, Resource, Stop } from './schemas.js';
+import type { AffectedBooking, BookingState, Resource, Stop } from './schemas.js';
 
 export const reasonLabels = {
 	maintenance: '整備',
@@ -20,6 +20,38 @@ const reservationLabels = {
 	cancelled: '取り消した予約',
 	expired: '期限切れの予約'
 } as const;
+
+/** What the facility can do about a booking in each state. */
+export const bookingStates: Record<BookingState['state'], { label: string; text: string }> = {
+	available: {
+		label: '支払い済み・利用開始前',
+		text: '施設の都合で受け入れられない場合に、予約全体を取り消せます。'
+	},
+	accepted: {
+		label: '取消を受付済み',
+		text: '在庫の解放と、返金がある場合の送金は、受付の後に別に処理されます。完了したかどうかは、この画面では確認できません。'
+	},
+	unpaid: {
+		label: '支払い前',
+		text: 'まだ支払いが確認されていないため、施設都合の取消の対象になりません。'
+	},
+	inactive: {
+		label: '支払いがないまま終了',
+		text: '期限切れか取消で終了しています。支払いがないため、返金はありません。'
+	},
+	started: {
+		label: '利用開始後',
+		text: '最初の利用時刻を過ぎているため、この画面からは取り消せません。'
+	},
+	own_booking: {
+		label: '自分の予約',
+		text: '自分の予約は、施設都合では取り消せません。必要な場合は、別のオーナーか管理者が操作してください。'
+	},
+	needs_review: {
+		label: '個別の対応が必要',
+		text: '支払いや返金の記録に確認が必要な点があるため、この画面からは取り消せません。'
+	}
+};
 
 /** The value of a datetime-local field, read as Japan time. Returns null when it is incomplete. */
 export function japanMinute(local: string): string | null {

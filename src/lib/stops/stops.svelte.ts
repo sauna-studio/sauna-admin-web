@@ -2,7 +2,8 @@ import { StaffFailure } from '#lib/staff/client.js';
 import type { Facility } from '#lib/staff/schemas.js';
 import { StaffPage } from '#lib/staff/staff-page.svelte.js';
 import { stopsClient } from './client.js';
-import { currentMinute, localMinute } from './labels.js';
+import { localMinute } from '#lib/staff/time.js';
+import { currentMinute } from './labels.js';
 import {
 	cancelRequestSchema,
 	stopRequestSchema,

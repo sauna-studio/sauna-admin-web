@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bookingLabel, currentMinute, japanMinute, localMinute, stopStatus } from './labels.js';
+import { japanMinute, localMinute } from '#lib/staff/time.js';
+import { bookingLabel, currentMinute, stopStatus } from './labels.js';
 import { displayTime } from '#lib/staff/labels.js';
 import type { AffectedBooking, Stop } from './schemas.js';
 

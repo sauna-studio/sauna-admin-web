@@ -35,6 +35,11 @@ export abstract class StaffPage<Client extends { facilities: () => Promise<Facil
 		return this.facility?.role === 'owner' || this.facility?.role === 'manager';
 	}
 
+	/** The signed-in person. */
+	protected get userID() {
+		return this.owner?.userID ?? '';
+	}
+
 	private closeFacility() {
 		this.facility = null;
 		this.wanted = '';

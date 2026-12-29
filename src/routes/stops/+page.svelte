@@ -5,7 +5,6 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import {
 		bookingLabel,
-		japanMinute,
 		kindLabels,
 		productLabels,
 		reasonLabels,
@@ -13,6 +12,7 @@
 	} from '#lib/stops/labels.js';
 	import { focus, settle } from '#lib/staff/focus.js';
 	import { displayTime } from '#lib/staff/labels.js';
+	import { japanMinute } from '#lib/staff/time.js';
 	import StaffShell from '#lib/staff/staff-shell.svelte';
 	import type { StopRequest } from '#lib/stops/schemas.js';
 	import Cancellation from '#lib/stops/cancellation.svelte';

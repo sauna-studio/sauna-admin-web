@@ -608,6 +608,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/facilities/{facilityID}/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List work and leave that overlap a period
+         * @description Owners, managers and staff may read. The period covers at most 62 days. Cancelled entries are left out. Staff see the entries of current members only, a colleague's leave without its category, and no revision. Pass both values of next to continue. The position stays valid if that entry moves, but the pages do not show one single moment. Unknown and foreign facilities share a fixed 404. Unknown and duplicate query parameters and an Idempotency-Key are rejected.
+         */
+        get: operations["staffListShifts"];
+        put?: never;
+        /**
+         * Register work or leave for a member
+         * @description Owners and managers only. The end must be in the future. Work covers at most 24 hours and leave at most 93 days. Entries of one person in one facility never overlap. Entries in other facilities are neither checked nor mentioned. Keep one Idempotency-Key per entry. A retry by the same person with the same conditions returns the entry as it is now, even after a change or cancellation. Query parameters and unknown, null or duplicate JSON keys are rejected.
+         */
+        post: operations["staffRegisterShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/shifts/{shiftID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the period or the leave category
+         * @description Owners and managers only. Send the revision from the last read. The person and the kind cannot change. The new end must be in the future, or the reply is 400. Entries that are over cannot change, and the start stays fixed once it has passed. Values that are already current return the same revision. After a lost reply, read the recorded changes of the entry. The list leaves out cancelled entries and those outside the period. Do not resend automatically. Query parameters, an Idempotency-Key and unknown, null or duplicate JSON keys are rejected.
+         */
+        put: operations["staffChangeShift"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/shifts/{shiftID}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an entry that is not over
+         * @description Owners and managers only. Send the revision from the last read. A cancellation cannot be undone. Entries of a person who left can still be cancelled. After a lost reply, read the recorded changes of the entry. A missing entry in the list does not prove the cancellation. Query parameters, an Idempotency-Key and unknown or duplicate JSON keys are rejected.
+         */
+        post: operations["staffCancelShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/shifts/{shiftID}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the recorded changes of an entry
+         * @description Owners and managers only. Newest first, including the registration. Each row is the entry after that change. Pass next as before to read older rows. Unknown and duplicate query parameters and an Idempotency-Key are rejected.
+         */
+        get: operations["staffListShiftChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the current members and their work names
+         * @description Owners and managers only. The name is missing until somebody enters one. Pass next as after to continue. Unknown and duplicate query parameters and an Idempotency-Key are rejected.
+         */
+        get: operations["staffListMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/members/{personID}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a member's work name
+         * @description Owners and managers only. The name need not be the legal name. It is trimmed. After that it has 1 to 40 Unicode code points, so a variant kanji counts as two. It must not contain line breaks, control characters or characters that show nothing. Send the nameRevision from the last read, or 0 without a name. Earlier names are not kept. The same name returns the same revision. After a lost reply, read the members again. Query parameters, an Idempotency-Key and unknown or duplicate JSON keys are rejected.
+         */
+        put: operations["staffSetMemberName"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/facilities/{facilityID}/products/{productID}/price": {
         parameters: {
             query?: never;
@@ -1408,6 +1532,86 @@ export interface components {
             name: string;
             /** @enum {string} */
             role: "owner" | "manager" | "staff";
+        };
+        /** @enum {string} */
+        StaffLeaveCategory: "paid" | "special" | "absence" | "other";
+        /** @description name is missing until somebody enters one. leaveCategory is present for leave when the reader is an owner, a manager or that person. revision is present for owners and managers only. */
+        StaffShift: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            personID: string;
+            name?: string;
+            /** @description False once the person left the facility. Only owners and managers see such entries. */
+            currentMember: boolean;
+            /** @enum {string} */
+            kind: "work" | "leave";
+            leaveCategory?: components["schemas"]["StaffLeaveCategory"];
+            startsAt: components["schemas"]["AvailabilityMinute"];
+            endsAt: components["schemas"]["AvailabilityMinute"];
+            cancelled: boolean;
+            revision?: number;
+        };
+        StaffShiftPosition: {
+            /** Format: uuid */
+            after: string;
+            afterStartsAt: components["schemas"]["AvailabilityMinute"];
+        };
+        StaffShiftPage: {
+            shifts: components["schemas"]["StaffShift"][];
+            next?: components["schemas"]["StaffShiftPosition"];
+        };
+        /** @description leaveCategory is required for leave and rejected for work. */
+        StaffShiftRegistration: {
+            /** Format: uuid */
+            personID: string;
+            /** @enum {string} */
+            kind: "work" | "leave";
+            leaveCategory?: components["schemas"]["StaffLeaveCategory"];
+            startsAt: components["schemas"]["AvailabilityMinute"];
+            endsAt: components["schemas"]["AvailabilityMinute"];
+        };
+        /** @description leaveCategory is required for leave and rejected for work. */
+        StaffShiftChangeRequest: {
+            expectedRevision: number;
+            leaveCategory?: components["schemas"]["StaffLeaveCategory"];
+            startsAt: components["schemas"]["AvailabilityMinute"];
+            endsAt: components["schemas"]["AvailabilityMinute"];
+        };
+        StaffShiftCancellation: {
+            expectedRevision: number;
+        };
+        StaffShiftChange: {
+            revision: number;
+            /** Format: uuid */
+            changedBy: string;
+            changedByName?: string;
+            leaveCategory?: components["schemas"]["StaffLeaveCategory"];
+            startsAt: components["schemas"]["AvailabilityMinute"];
+            endsAt: components["schemas"]["AvailabilityMinute"];
+            cancelled: boolean;
+            recordedAt: components["schemas"]["RecordedInstant"];
+        };
+        StaffShiftChangePage: {
+            changes: components["schemas"]["StaffShiftChange"][];
+            next?: number;
+        };
+        StaffMember: {
+            /** Format: uuid */
+            personID: string;
+            /** @enum {string} */
+            role: "owner" | "manager" | "staff";
+            name?: string;
+            nameRevision: number;
+        };
+        StaffMemberPage: {
+            members: components["schemas"]["StaffMember"][];
+            /** Format: uuid */
+            next?: string;
+        };
+        StaffMemberNameRequest: {
+            expectedRevision: number;
+            name: string;
         };
         StaffFacilityPage: {
             facilities: components["schemas"]["StaffFacility"][];
@@ -3334,6 +3538,296 @@ export interface operations {
             401: components["responses"]["LocalFacilityUnauthorized"];
             403: components["responses"]["LocalFacilityForbidden"];
             404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffListShifts: {
+        parameters: {
+            query: {
+                startsAt: components["schemas"]["AvailabilityMinute"];
+                endsAt: components["schemas"]["AvailabilityMinute"];
+                limit?: number;
+                after?: string;
+                afterStartsAt?: components["schemas"]["AvailabilityMinute"];
+            };
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of entries, ordered by start. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffShiftPage"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffRegisterShift: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffShiftRegistration"];
+            };
+        };
+        responses: {
+            /** @description The registered entry, or the current state of the original for a retry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffShift"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description The time overlaps another entry of this person, or the key was already used by another person or with other conditions. Nothing changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffChangeShift: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+                shiftID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffShiftChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description The entry after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffShift"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description The revision is no longer current, the new period overlaps another entry, the entry is over or has begun, or its person left. Nothing changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffCancelShift: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+                shiftID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffShiftCancellation"];
+            };
+        };
+        responses: {
+            /** @description The cancelled entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffShift"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description The revision is no longer current, or the entry is over or already cancelled. Nothing changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffListShiftChanges: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before?: number;
+            };
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+                shiftID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffShiftChangePage"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffListMembers: {
+        parameters: {
+            query?: {
+                limit?: number;
+                after?: string;
+            };
+            header: {
+                Origin: "http://localhost:5174";
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of members, ordered by ID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMemberPage"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffSetMemberName: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+                personID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffMemberNameRequest"];
+            };
+        };
+        responses: {
+            /** @description The member after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description The revision is no longer current. Nothing changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
             413: components["responses"]["LocalFacilityTooLarge"];
             429: components["responses"]["LocalFacilityRateLimited"];
             503: components["responses"]["LocalFacilityUnavailable"];

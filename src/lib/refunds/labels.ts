@@ -1,9 +1,32 @@
-import type { Refund } from './schemas.js';
+import type { Refund, Resolution } from './schemas.js';
 
 type State = Pick<Refund, 'refundStatus' | 'attention'>;
 
+export const outcomeLabels: Record<Resolution['outcome'], string> = {
+	refunded_in_stripe: 'Stripe で返金した、または返金済みと確認した',
+	refunded_otherwise: '別の方法で返金する、または返金した',
+	not_needed: '返金は不要だった',
+	reopened: '対応済みの記録を取り消す'
+};
+export const problemLabels: Record<Refund['problems'][number], string> = {
+	conflict: '記録の食い違い',
+	delayed: '返金の遅れ',
+	dispute: '支払いの申し立て',
+	duplicate: '別の方法と自動の両方で返金',
+	failed: '返金の失敗',
+	other_payment: '別の入金',
+	other_refund: '別の返金'
+};
+
 /** A refund that needs attention is never called finished, even if a success was recorded before. */
-export function refundLabel({ refundStatus, attention }: State) {
+export function refundLabel({
+	refundStatus,
+	attention,
+	resolution
+}: State & Pick<Refund, 'resolution'>) {
+	// What a person stated, not what the payment service confirmed.
+	if (resolution?.covered && (attention || refundStatus === 'pending'))
+		return `対応済み（${outcomeLabels[resolution.outcome]}）`;
 	switch (refundStatus) {
 		case 'not_required':
 			return '返金なし';
@@ -18,9 +41,32 @@ export function refundLabel({ refundStatus, attention }: State) {
 
 /** For every problem, because the page cannot tell whether a colleague already refunded by hand. */
 export const caution =
-	'決済の担当者が、Stripe の管理画面で支払いを確認してください。支払い日時と支払額から探せますが、同じ額の別の支払いと取り違えないよう、利用者にも確かめてください。二重の返金を防ぐため、先に Stripe の返金と申し立ての履歴を確認し、別の方法では返金しないでください。手作業で返金しても、この表示は変わりません。';
+	'決済の担当者が、Stripe の管理画面で支払いを確認してください。支払い日時と支払額から探せますが、同じ額の別の支払いと取り違えないよう、利用者にも確かめてください。二重の返金を防ぐため、先に Stripe の返金と申し立ての履歴を確認してください。Stripe で返金できないと確かめた場合を除き、別の方法では返金しないでください。別の方法で返金するときは、先にオーナーか管理者がこの画面に記録し、記録できたことを確かめてから返金してください。記録する前は、自動の返金が動くことがあります。';
+export const afterwards =
+	'Stripe で対応した後も、オーナーか管理者がこの画面に記録してください。記録がある間は、自動の返金を新しく始めません。';
 
-export function attentionText({ refundStatus, attention }: State) {
+/** The API refuses anything else. */
+export function outcomesFor({ refundStatus, problems, resolution }: Refund) {
+	const found: Resolution['outcome'][] = problems.length
+		? ['refunded_in_stripe', 'refunded_otherwise', 'not_needed']
+		: refundStatus === 'succeeded'
+			? ['refunded_otherwise']
+			: [];
+	return resolution ? [...found, 'reopened' as const] : found;
+}
+
+const paidTwice =
+	'別の方法で返金したという記録がありますが、自動の返金も成功しています。利用者に二重に返金している可能性があります。';
+
+export function attentionText(item: State & Pick<Refund, 'problems'>) {
+	const found = headline(item);
+	if (!found || !item.problems.includes('duplicate')) return found;
+	return item.attention === 'needs_review'
+		? { label: '二重の返金の可能性', text: paidTwice }
+		: { ...found, text: found.text + paidTwice };
+}
+
+function headline({ refundStatus, attention }: State) {
 	switch (attention) {
 		case undefined:
 			return null;
@@ -46,7 +92,7 @@ export function attentionText({ refundStatus, attention }: State) {
 		case 'delayed':
 			return {
 				label: '返金の遅れ',
-				text: '受付から24時間たっても、返金の完了を確認できていません。まだ送信されていない場合と、この後に自動で完了する場合があります。'
+				text: '受付から24時間たっても、返金の完了を確認できていません。まだ送信されていない場合、送信が届かなかった場合、この後に自動で完了する場合があります。'
 			};
 	}
 }

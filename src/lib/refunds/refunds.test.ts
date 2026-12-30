@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attentionText, caution, refundLabel } from './labels.js';
+import { attentionText, caution, outcomesFor, refundLabel } from './labels.js';
 import { refundSchema } from './schemas.js';
 
 const moment = '2031-01-01T00:00:00.000001Z';
@@ -12,10 +12,23 @@ const pending = {
 	currency: 'JPY',
 	totalMinor: '1000',
 	refundMinor: '1000',
-	refundStatus: 'pending'
+	refundStatus: 'pending',
+	problems: [] as string[],
+	revision: 0
+} as const;
+const resolution = {
+	outcome: 'refunded_in_stripe',
+	covered: true,
+	recordedAt: moment,
+	recordedBy: pending.reservationID
 } as const;
 const succeeded = { ...pending, refundStatus: 'succeeded', refundedAt: moment } as const;
-const failed = { ...pending, refundStatus: 'failed', attention: 'failed' } as const;
+const failed = {
+	...pending,
+	refundStatus: 'failed',
+	attention: 'failed',
+	problems: ['failed']
+} as const;
 const none = { ...pending, refundMinor: '0', refundStatus: 'not_required' } as const;
 
 describe('refund states', () => {
@@ -25,10 +38,16 @@ describe('refund states', () => {
 			succeeded,
 			failed,
 			none,
-			{ ...pending, attention: 'delayed' },
-			{ ...pending, attention: 'needs_review' },
-			{ ...succeeded, attention: 'failed' },
-			{ ...none, attention: 'dispute' }
+			{ ...pending, attention: 'delayed', problems: ['delayed'] },
+			{ ...pending, revision: 1, resolution },
+			{ ...succeeded, revision: 1, resolution },
+			{ ...succeeded, attention: 'needs_review', problems: ['duplicate'] },
+			{ ...pending, attention: 'needs_review', problems: ['conflict'] },
+			{ ...succeeded, attention: 'failed', problems: ['dispute', 'failed'] },
+			{ ...none, attention: 'dispute', problems: ['dispute'] },
+			{ ...failed, revision: 1, resolution },
+			{ ...failed, revision: 2 },
+			{ ...failed, revision: 1, resolution: { ...resolution, covered: false } }
 		])
 			expect(refundSchema.safeParse(item).success).toBe(true);
 	});
@@ -45,6 +64,14 @@ describe('refund states', () => {
 			{ ...succeeded, attention: 'delayed' },
 			{ ...none, attention: 'delayed' },
 			{ ...pending, attention: 'other' },
+			{ ...pending, attention: 'needs_review' },
+			{ ...pending, attention: 'delayed' },
+			{ ...pending, attention: 'delayed', problems: ['failed'] },
+			{ ...pending, attention: 'needs_review', problems: ['conflict', 'delayed'] },
+			{ ...pending, problems: ['dispute'] },
+			{ ...failed, problems: ['failed', 'failed'] },
+			{ ...failed, resolution },
+			{ ...failed, revision: 1, resolution: { ...resolution, outcome: 'reopened' } },
 			{ ...pending, userID: pending.reservationID },
 			{ ...pending, paymentID: 'pi_test' }
 		])
@@ -60,11 +87,42 @@ describe('refund states', () => {
 		}
 		expect(refundLabel(pending)).toBe('返金手続き中');
 		expect(refundLabel({ ...pending, attention: 'delayed' })).toBe('返金は未確認');
-		expect(attentionText(succeeded)).toBeNull();
-		expect(attentionText({ ...succeeded, attention: 'failed' })?.text).toContain(
-			'失敗に変わりました'
+		expect(attentionText({ ...succeeded, problems: [] })).toBeNull();
+		expect(
+			attentionText({ ...succeeded, attention: 'failed', problems: ['failed'] })?.text
+		).toContain('失敗に変わりました');
+		expect(attentionText({ ...failed, problems: ['failed'] })?.text).not.toContain(
+			'返金済みと記録'
 		);
-		expect(attentionText(failed)?.text).not.toContain('返金済みと記録');
 		expect(caution).toContain('二重の返金');
+		expect(caution).toContain('先にオーナーか管理者がこの画面に記録し');
+		for (const attention of ['needs_review', 'dispute'] as const)
+			expect(attentionText({ ...succeeded, attention, problems: ['duplicate'] })?.text).toContain(
+				'二重に返金している可能性'
+			);
+	});
+
+	it('names a covered resolution as handled, and an outdated one as open', () => {
+		expect(refundLabel({ ...failed, resolution })).toContain('対応済み');
+		// A confirmed refund says more than an earlier statement.
+		expect(refundLabel({ ...succeeded, resolution })).toBe('返金済み');
+		expect(refundLabel({ ...failed, resolution: { ...resolution, covered: false } })).toBe(
+			'返金できていません'
+		);
+	});
+
+	it('offers only the outcomes that the API accepts', () => {
+		const item = { ...pending, problems: [] };
+		const current = { ...resolution };
+		expect(outcomesFor(item)).toEqual([]);
+		expect(outcomesFor({ ...item, resolution: current })).toEqual(['reopened']);
+		expect(outcomesFor({ ...succeeded, problems: [] })).toEqual(['refunded_otherwise']);
+		expect(outcomesFor({ ...item, problems: ['delayed'], attention: 'delayed' })).toEqual([
+			'refunded_in_stripe',
+			'refunded_otherwise',
+			'not_needed'
+		]);
+		// The automatic refund stays blocked, so it must not look as if it were on its way.
+		expect(refundLabel({ ...item, resolution: current })).toContain('対応済み');
 	});
 });

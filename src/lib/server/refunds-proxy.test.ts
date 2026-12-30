@@ -14,10 +14,24 @@ const refund = {
 	currency: 'JPY',
 	totalMinor: '1000',
 	refundMinor: '1000',
-	refundStatus: 'pending'
+	refundStatus: 'pending',
+	problems: [],
+	revision: 0
+};
+const record = {
+	reservationID: id(2),
+	expectedRevision: 0,
+	problems: ['failed'],
+	outcome: 'refunded_in_stripe'
 };
 
-async function run(method: string, target: string, reply: unknown = {}, status = 200) {
+async function run(
+	method: string,
+	target: string,
+	reply: unknown = {},
+	status = 200,
+	body?: unknown
+) {
 	const url = new URL('/refunds/api/' + target, authOrigin);
 	const request = new Request(url, {
 		method,
@@ -27,8 +41,10 @@ async function run(method: string, target: string, reply: unknown = {}, status =
 			'Sec-Fetch-Site': 'same-origin',
 			'Sec-Fetch-Mode': 'cors',
 			'Sec-Fetch-Dest': 'empty',
-			...(method === 'GET' ? {} : { Origin: authOrigin, 'X-Sauna-CSRF': 'c'.repeat(43) })
-		}
+			...(method === 'GET' ? {} : { Origin: authOrigin, 'X-Sauna-CSRF': 'c'.repeat(43) }),
+			...(body === undefined ? {} : { 'Content-Type': 'application/json' })
+		},
+		body: body === undefined ? undefined : JSON.stringify(body)
 	});
 	const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json(reply, { status }));
 	const path = url.pathname.slice('/refunds/api/'.length);
@@ -67,6 +83,29 @@ describe('fixed refund status BFF', () => {
 			expect([method, target, response.status]).toEqual([method, target, status]);
 			expect(fetcher).not.toHaveBeenCalled();
 		}
+	});
+
+	it('forwards a record and refuses anything that the screen cannot send', async () => {
+		const receipt = { revision: 1, recordedAt: moment };
+		const { response, fetcher } = await run('POST', list + '/resolution', receipt, 200, record);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual(receipt);
+		expect(fetcher.mock.calls[0][0]).toBe('http://127.0.0.1:8080/' + list + '/resolution');
+		for (const change of [
+			{ outcome: 'done' },
+			{ problems: ['unknown'] },
+			{ expectedRevision: -1 },
+			{ note: 'text' }
+		]) {
+			const refused = await run('POST', list + '/resolution', receipt, 200, {
+				...record,
+				...change
+			});
+			expect(refused.response.status).toBe(400);
+			expect(refused.fetcher).not.toHaveBeenCalled();
+		}
+		const conflict = await run('POST', list + '/resolution', {}, 409, record);
+		expect(conflict.response.status).toBe(409);
 	});
 
 	it('hides replies that contradict themselves or name a payment', async () => {

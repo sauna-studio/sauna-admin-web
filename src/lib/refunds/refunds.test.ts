@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attentionText, caution, outcomesFor, refundLabel } from './labels.js';
+import { attentionText, outcomesFor, refundLabel, steps } from './labels.js';
 import { refundSchema } from './schemas.js';
 
 const moment = '2031-01-01T00:00:00.000001Z';
@@ -94,8 +94,8 @@ describe('refund states', () => {
 		expect(attentionText({ ...failed, problems: ['failed'] })?.text).not.toContain(
 			'返金済みと記録'
 		);
-		expect(caution).toContain('二重の返金');
-		expect(caution).toContain('先にオーナーか管理者がこの画面に記録し');
+		expect(steps.join()).toContain('二重の返金');
+		expect(steps.at(-1)).toContain('必ず先にこの画面に記録し');
 		for (const attention of ['needs_review', 'dispute'] as const)
 			expect(attentionText({ ...succeeded, attention, problems: ['duplicate'] })?.text).toContain(
 				'二重に返金している可能性'

@@ -115,7 +115,7 @@ async function open(page: Page, refunds: Refund[], change: { two?: boolean; role
 	await page.goto('/refunds');
 	const list = page.getByRole('region', { name: '取消の一覧' });
 	const button = (name: string) => page.getByRole('button', { name, exact: true });
-	return { state, reads, writes, replies, list, items: list.getByRole('listitem'), button };
+	return { state, reads, writes, replies, list, items: list.locator('ul > li'), button };
 }
 
 test('staff first see the refunds that need somebody, with the reason', async ({ page }) => {
@@ -219,7 +219,7 @@ test('a manager records what they did, and it can be taken back', async ({ page 
 		{ role: 'manager' }
 	);
 	await expect(items).toHaveCount(2);
-	await expect(items.nth(0)).toContainText('自動の返金を新しく始めません');
+	await expect(items.nth(0)).toContainText('必ず先にこの画面に記録し');
 	await expect(items.nth(0).getByRole('button', { name: /対応を記録/ })).toBeVisible();
 	await expect(items.nth(1)).toContainText('支払いの申し立て、返金の失敗');
 

@@ -40,10 +40,12 @@ export function refundLabel({
 }
 
 /** For every problem, because the page cannot tell whether a colleague already refunded by hand. */
-export const caution =
-	'決済の担当者が、Stripe の管理画面で支払いを確認してください。支払い日時と支払額から探せますが、同じ額の別の支払いと取り違えないよう、利用者にも確かめてください。二重の返金を防ぐため、先に Stripe の返金と申し立ての履歴を確認してください。Stripe で返金できないと確かめた場合を除き、別の方法では返金しないでください。別の方法で返金するときは、先にオーナーか管理者がこの画面に記録し、記録できたことを確かめてから返金してください。記録する前は、自動の返金が動くことがあります。';
-export const afterwards =
-	'Stripe で対応した後も、オーナーか管理者がこの画面に記録してください。記録がある間は、自動の返金を新しく始めません。';
+export const steps = [
+	'決済の担当者が、Stripe の管理画面で支払いを探します。支払い日時と支払額が手がかりです。同じ額の別の支払いと取り違えないよう、利用者にも確かめてください。',
+	'二重の返金を防ぐため、その支払いの返金と申し立ての履歴を先に確認します。手続き中の返金も含みます。',
+	'返金が必要なら Stripe で返金し、その後にオーナーか管理者がこの画面に記録します。',
+	'Stripe で返金できないと確かめたときだけ、別の方法で返金します。必ず先にこの画面に記録し、記録できたことを確かめてから返金してください。記録する前は、自動の返金が動くことがあります。'
+];
 
 /** The API refuses anything else. */
 export function outcomesFor({ refundStatus, problems, resolution }: Refund) {

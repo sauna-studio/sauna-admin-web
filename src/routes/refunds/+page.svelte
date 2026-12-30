@@ -4,13 +4,12 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { amount } from '#lib/prices/money.js';
 	import {
-		afterwards,
 		attentionText,
-		caution,
 		outcomeLabels,
 		outcomesFor,
 		problemLabels,
-		refundLabel
+		refundLabel,
+		steps
 	} from '#lib/refunds/labels.js';
 	import { RefundsView } from '#lib/refunds/refunds.svelte.js';
 	import type { Refund } from '#lib/refunds/schemas.js';
@@ -138,8 +137,11 @@
 										前の対応を記録した後に、別の問題が見つかりました。もう一度確認してください。
 									</p>
 								{/if}
-								<p>{caution}</p>
-								<p>{afterwards}</p>
+								<ol class="list-decimal space-y-2 pl-5">
+									{#each steps as step (step)}
+										<li>{step}</li>
+									{/each}
+								</ol>
 							</div>
 						{/if}
 						{#if view.canChange && outcomesFor(item).length}

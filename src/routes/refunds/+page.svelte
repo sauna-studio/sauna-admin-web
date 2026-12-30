@@ -5,10 +5,12 @@
 	import { amount } from '#lib/prices/money.js';
 	import {
 		attentionText,
+		canReleaseSeats,
 		outcomeLabels,
 		outcomesFor,
 		problemLabels,
 		refundLabel,
+		seatLabels,
 		steps
 	} from '#lib/refunds/labels.js';
 	import { RefundsView } from '#lib/refunds/refunds.svelte.js';
@@ -28,6 +30,14 @@
 		view.startRecording(item);
 		await focus('outcome');
 	}
+	async function openRelease(item: Refund) {
+		view.startReleasing(item);
+		await focus('release-question');
+	}
+	async function cancelRelease(item: Refund) {
+		view.stopReleasing();
+		await focus('release-' + item.reservationID);
+	}
 	async function cancel(item: Refund) {
 		view.stopRecording();
 		await focus('record-' + item.reservationID);
@@ -40,7 +50,7 @@
 <StaffShell
 	{view}
 	title="取消と返金の状況"
-	description="受け付けた取消と、その返金の状況を確認します。施設のスタッフ全員が見られ、オーナーと管理者は手作業の対応を記録できます。この画面から返金や取消はできません。"
+	description="受け付けた取消と、その返金の状況を確認します。施設のスタッフ全員が見られ、オーナーと管理者は手作業の対応を記録できます。返金が止まった取消の予約枠も空けられます。この画面から返金や取消はできません。"
 >
 	{#if view.facility}
 		<section aria-labelledby="list-title">
@@ -109,6 +119,8 @@
 							<dd class="min-w-0 tabular-nums">{displayTime(item.firstUseAt)}</dd>
 							<dt class="text-muted-foreground">予約ID</dt>
 							<dd class="min-w-0 wrap-anywhere">{item.reservationID}</dd>
+							<dt class="text-muted-foreground">予約枠</dt>
+							<dd class="min-w-0">{seatLabels[item.seats]}</dd>
 							{#if item.problems.length}
 								<dt class="text-muted-foreground">見つかった問題</dt>
 								<dd class="min-w-0">
@@ -171,7 +183,10 @@
 										</select>
 									</label>
 									<p id="record-hint" class="text-sm leading-6">
-										あなたの名前と時刻が残り、施設のスタッフ全員に表示されます。記録しても、返金や予約枠の解放は行われません。記録がある間は、自動の返金を新しく始めません。記録を取り消すと、自動の返金が始まることがあります。
+										あなたの名前と時刻が残り、施設のスタッフ全員に表示されます。記録しても、返金は行われません。予約枠を空けるには、記録した後に別の操作が必要です。記録がある間は、自動の返金を新しく始めません。{item.seats ===
+										'held'
+											? '記録を取り消すと、自動の返金が始まることがあります。'
+											: '予約枠を空けたため、記録を取り消しても自動の返金は始まりません。'}
 									</p>
 									<div class="flex flex-wrap gap-3">
 										<Button
@@ -199,6 +214,57 @@
 										: problem
 											? '対応を記録する'
 											: '別の方法でも返金していた場合'}
+								</Button>
+							{/if}
+						{/if}
+						{#if view.canChange && canReleaseSeats(item, view.now)}
+							{#if view.releasing === item}
+								<div
+									class="mt-4 grid gap-3 rounded-xl border p-4 text-sm leading-6"
+									role="group"
+									aria-labelledby="release-question"
+								>
+									<p id="release-question" tabindex="-1" class="text-base font-semibold">
+										この取消の予約枠を空けますか？
+									</p>
+									<ul id="release-effect" class="list-disc space-y-1 pl-5">
+										<li>元に戻せません。空いた時間は、すぐに別の人が予約できるようになります。</li>
+										<li>
+											受け入れられない時間は、先に「設備の停止」の画面で停止を登録してください。
+										</li>
+										<li>
+											返金は行われません。この後は、対応の記録を取り消しても自動の返金は始まりません。
+										</li>
+									</ul>
+									<div class="flex flex-wrap gap-3">
+										<Button
+											variant="outline"
+											class="min-h-11"
+											disabled={view.busy}
+											onclick={() => cancelRelease(item)}
+										>
+											空けずに閉じる
+										</Button>
+										<Button
+											class="min-h-11"
+											disabled={view.busy}
+											aria-describedby="release-effect"
+											onclick={() => act(view.releaseSeats(), 'list-title')}
+										>
+											予約枠を空ける
+										</Button>
+									</div>
+								</div>
+							{:else}
+								<Button
+									id={'release-' + item.reservationID}
+									variant="outline"
+									class="mt-4 min-h-11"
+									disabled={view.busy}
+									aria-label={`${displayTime(item.acceptedAt)}の取消の予約枠を空ける`}
+									onclick={() => openRelease(item)}
+								>
+									予約枠を空ける
 								</Button>
 							{/if}
 						{/if}

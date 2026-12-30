@@ -47,6 +47,24 @@ export const steps = [
 	'Stripe で返金できないと確かめたときだけ、別の方法で返金します。必ず先にこの画面に記録し、記録できたことを確かめてから返金してください。記録する前は、自動の返金が動くことがあります。'
 ];
 
+export const seatLabels: Record<Refund['seats'], string> = {
+	held: '残っています（ほかの人は予約できません）',
+	releasing: '空ける処理をしています',
+	released: '空いています'
+};
+
+// Seats of a settled refund become free by themselves within seconds.
+const patience = 15 * 60_000;
+
+/** Whether a person may give up the seats, and has a reason to. */
+export function canReleaseSeats(item: Refund, now: number) {
+	const settled =
+		!item.problems.length &&
+		(item.refundStatus === 'succeeded' || item.refundStatus === 'not_required') &&
+		now - Date.parse(item.refundedAt ?? item.acceptedAt) > patience;
+	return item.seats === 'held' && (!!item.resolution?.covered || settled);
+}
+
 /** The API refuses anything else. */
 export function outcomesFor({ refundStatus, problems, resolution }: Refund) {
 	const found: Resolution['outcome'][] = problems.length
@@ -60,8 +78,13 @@ export function outcomesFor({ refundStatus, problems, resolution }: Refund) {
 const paidTwice =
 	'別の方法で返金したという記録がありますが、自動の返金も成功しています。利用者に二重に返金している可能性があります。';
 
-export function attentionText(item: State & Pick<Refund, 'problems'>) {
+export function attentionText(item: State & Pick<Refund, 'problems' | 'seats'>) {
 	const found = headline(item);
+	if (found && item.attention === 'delayed' && item.seats !== 'held')
+		return {
+			...found,
+			text: '返金の完了を確認できていません。予約枠を空けたため、自動の返金は新しく始まりません。待たずに Stripe の履歴を確認し、返金されていなければ手作業で返金してください。'
+		};
 	if (!found || !item.problems.includes('duplicate')) return found;
 	return item.attention === 'needs_review'
 		? { label: '二重の返金の可能性', text: paidTwice }

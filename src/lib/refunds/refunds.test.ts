@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attentionText, outcomesFor, refundLabel, steps } from './labels.js';
+import { attentionText, canReleaseSeats, outcomesFor, refundLabel, steps } from './labels.js';
 import { refundSchema } from './schemas.js';
 
 const moment = '2031-01-01T00:00:00.000001Z';
@@ -14,7 +14,8 @@ const pending = {
 	refundMinor: '1000',
 	refundStatus: 'pending',
 	problems: [] as string[],
-	revision: 0
+	revision: 0,
+	seats: 'held'
 } as const;
 const resolution = {
 	outcome: 'refunded_in_stripe',
@@ -95,6 +96,15 @@ describe('refund states', () => {
 			'返金済みと記録'
 		);
 		expect(steps.join()).toContain('二重の返金');
+		const delayed = { ...pending, attention: 'delayed', problems: ['delayed'] } as const;
+		expect(attentionText({ ...delayed, problems: ['delayed'] })?.text).toContain(
+			'この後に自動で完了する場合'
+		);
+		for (const seats of ['releasing', 'released'] as const) {
+			const text = attentionText({ ...delayed, problems: ['delayed'], seats })?.text;
+			expect(text).toContain('自動の返金は新しく始まりません');
+			expect(text).not.toContain('自動で完了する場合');
+		}
 		expect(steps.at(-1)).toContain('必ず先にこの画面に記録し');
 		for (const attention of ['needs_review', 'dispute'] as const)
 			expect(attentionText({ ...succeeded, attention, problems: ['duplicate'] })?.text).toContain(
@@ -109,6 +119,25 @@ describe('refund states', () => {
 		expect(refundLabel({ ...failed, resolution: { ...resolution, covered: false } })).toBe(
 			'返金できていません'
 		);
+	});
+
+	it('lets a person give up seats only for a handled or an overdue settled refund', () => {
+		const now = Date.parse(moment) + 16 * 60_000;
+		const open = { ...failed, problems: ['failed'] as const, revision: 1 };
+		const item = (change: object) => refundSchema.parse({ ...open, ...change });
+		expect(canReleaseSeats(item({}), now)).toBe(false);
+		expect(canReleaseSeats(item({ resolution }), now)).toBe(true);
+		expect(canReleaseSeats(item({ resolution: { ...resolution, covered: false } }), now)).toBe(
+			false
+		);
+		expect(canReleaseSeats(item({ resolution, seats: 'releasing' }), now)).toBe(false);
+		expect(canReleaseSeats(item({ resolution, seats: 'released' }), now)).toBe(false);
+		for (const settled of [succeeded, none]) {
+			expect(canReleaseSeats(refundSchema.parse(settled), now)).toBe(true);
+			// They normally become free by themselves.
+			expect(canReleaseSeats(refundSchema.parse(settled), Date.parse(moment) + 60_000)).toBe(false);
+		}
+		expect(canReleaseSeats(refundSchema.parse(pending), now)).toBe(false);
 	});
 
 	it('offers only the outcomes that the API accepts', () => {

@@ -1,10 +1,15 @@
 import { staffClient } from '../staff/client.js';
-import { refundPageSchema, type Position } from './schemas.js';
+import {
+	refundPageSchema,
+	resolutionReceiptSchema,
+	type Position,
+	type Resolution
+} from './schemas.js';
 
 export const pageSize = 20;
 
 export function refundsClient(csrfToken: string, signal: AbortSignal) {
-	const { api, header, read, facilities } = staffClient('refunds', csrfToken, signal);
+	const { api, header, change, read, facilities } = staffClient('refunds', csrfToken, signal);
 	return {
 		facilities,
 		refunds: async (facilityID: string, attention: boolean, next?: Position) =>
@@ -13,6 +18,14 @@ export function refundsClient(csrfToken: string, signal: AbortSignal) {
 					params: { path: { facilityID }, header, query: { attention, limit: pageSize, ...next } }
 				}),
 				refundPageSchema
+			),
+		resolve: async (facilityID: string, body: Resolution) =>
+			read(
+				await api.POST('/staff/facilities/{facilityID}/reservation-cancellations/resolution', {
+					params: { path: { facilityID }, header: change },
+					body
+				}),
+				resolutionReceiptSchema
 			)
 	};
 }

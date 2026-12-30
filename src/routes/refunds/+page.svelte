@@ -3,9 +3,17 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { amount } from '#lib/prices/money.js';
-	import { attentionText, caution, refundLabel } from '#lib/refunds/labels.js';
+	import {
+		attentionText,
+		outcomeLabels,
+		outcomesFor,
+		problemLabels,
+		refundLabel,
+		steps
+	} from '#lib/refunds/labels.js';
 	import { RefundsView } from '#lib/refunds/refunds.svelte.js';
-	import { settle } from '#lib/staff/focus.js';
+	import type { Refund } from '#lib/refunds/schemas.js';
+	import { focus, settle } from '#lib/staff/focus.js';
 	import { displayTime } from '#lib/staff/labels.js';
 	import StaffShell from '#lib/staff/staff-shell.svelte';
 
@@ -16,6 +24,14 @@
 		{ attention: true, label: '確認が必要' },
 		{ attention: false, label: 'すべて' }
 	];
+	async function open(item: Refund) {
+		view.startRecording(item);
+		await focus('outcome');
+	}
+	async function cancel(item: Refund) {
+		view.stopRecording();
+		await focus('record-' + item.reservationID);
+	}
 </script>
 
 <svelte:head>
@@ -24,7 +40,7 @@
 <StaffShell
 	{view}
 	title="取消と返金の状況"
-	description="受け付けた取消と、その返金の状況を確認します。施設のスタッフ全員が見られます。この画面から返金や取消はできません。"
+	description="受け付けた取消と、その返金の状況を確認します。施設のスタッフ全員が見られ、オーナーと管理者は手作業の対応を記録できます。この画面から返金や取消はできません。"
 >
 	{#if view.facility}
 		<section aria-labelledby="list-title">
@@ -58,6 +74,7 @@
 			<ul class="mt-4 grid gap-3">
 				{#each view.refunds as item (item.reservationID)}
 					{@const problem = attentionText(item)}
+					{@const { resolution } = item}
 					<li class="rounded-xl border p-5">
 						<div class="flex flex-wrap items-start justify-between gap-2">
 							<h3 class="min-w-0 font-semibold tabular-nums">
@@ -65,7 +82,12 @@
 									? '施設都合'
 									: '利用者都合'}）
 							</h3>
-							{#if problem}<Badge>{problem.label}</Badge>{/if}
+							{#if resolution?.covered && (problem || item.refundStatus === 'pending')}<Badge
+									variant="secondary"
+								>
+									対応済み
+								</Badge>
+							{:else if problem}<Badge>{problem.label}</Badge>{/if}
 						</div>
 						<dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-5 gap-y-1 text-sm leading-6">
 							<dt class="text-muted-foreground">返金の状況</dt>
@@ -87,12 +109,98 @@
 							<dd class="min-w-0 tabular-nums">{displayTime(item.firstUseAt)}</dd>
 							<dt class="text-muted-foreground">予約ID</dt>
 							<dd class="min-w-0 wrap-anywhere">{item.reservationID}</dd>
+							{#if item.problems.length}
+								<dt class="text-muted-foreground">見つかった問題</dt>
+								<dd class="min-w-0">
+									{item.problems.map((name) => problemLabels[name]).join('、')}
+								</dd>
+							{/if}
+							{#if resolution}
+								<dt class="text-muted-foreground">対応の記録</dt>
+								<dd class="min-w-0 wrap-anywhere tabular-nums">
+									{outcomeLabels[resolution.outcome]}・{displayTime(
+										resolution.recordedAt
+									)}・{resolution.recordedByName ??
+										`表示名なし（ID末尾 ${resolution.recordedBy.slice(-4)}）`}
+								</dd>
+							{/if}
 						</dl>
-						{#if problem}
+						{#if resolution?.covered && (problem || item.refundStatus === 'pending')}
+							<p class="mt-3 text-sm leading-6 text-muted-foreground">
+								担当者による記録です。返金が届いたことを、自動で確かめたものではありません。別の問題が見つかると、再び「確認が必要」に表示されます。
+							</p>
+						{:else if problem}
 							<div class="mt-3 space-y-2 rounded-xl bg-secondary p-4 text-sm leading-6">
 								<p class="font-semibold">{problem.text}</p>
-								<p>{caution}</p>
+								{#if resolution}
+									<p>
+										前の対応を記録した後に、別の問題が見つかりました。もう一度確認してください。
+									</p>
+								{/if}
+								<ol class="list-decimal space-y-2 pl-5">
+									{#each steps as step (step)}
+										<li>{step}</li>
+									{/each}
+								</ol>
 							</div>
+						{/if}
+						{#if view.canChange && outcomesFor(item).length}
+							{#if view.recording === item}
+								<form
+									class="mt-4 grid gap-4 rounded-xl border p-4"
+									aria-label="対応の記録"
+									onsubmit={(event) => {
+										event.preventDefault();
+										void act(view.record(), 'list-title');
+									}}
+								>
+									<label class="grid gap-2 text-sm font-semibold sm:max-w-md">
+										対応の内容
+										<select
+											id="outcome"
+											class="min-h-11 w-full rounded-md border border-input bg-transparent px-2.5 text-base font-normal disabled:opacity-50"
+											required
+											disabled={view.busy}
+											aria-describedby="record-hint"
+											bind:value={view.outcome}
+										>
+											<option value="" disabled>内容を選んでください</option>
+											{#each outcomesFor(item) as value (value)}
+												<option {value}>{outcomeLabels[value]}</option>
+											{/each}
+										</select>
+									</label>
+									<p id="record-hint" class="text-sm leading-6">
+										あなたの名前と時刻が残り、施設のスタッフ全員に表示されます。記録しても、返金や予約枠の解放は行われません。記録がある間は、自動の返金を新しく始めません。記録を取り消すと、自動の返金が始まることがあります。
+									</p>
+									<div class="flex flex-wrap gap-3">
+										<Button
+											variant="outline"
+											class="min-h-11"
+											disabled={view.busy}
+											onclick={() => cancel(item)}
+										>
+											記録せずに閉じる
+										</Button>
+										<Button type="submit" class="min-h-11" disabled={view.busy}>記録する</Button>
+									</div>
+								</form>
+							{:else}
+								<Button
+									id={'record-' + item.reservationID}
+									variant="outline"
+									class="mt-4 min-h-11"
+									disabled={view.busy}
+									aria-label={`${displayTime(item.acceptedAt)}の取消の対応を${resolution ? '記録し直す' : '記録する'}${problem ? '' : '。別の方法でも返金していた場合'}`}
+									onclick={() => open(item)}
+								>
+									{resolution
+										? '対応を記録し直す'
+										: problem
+											? '対応を記録する'
+											: '別の方法でも返金していた場合'}
+								</Button>
+							{/if}
 						{/if}
 					</li>
 				{/each}

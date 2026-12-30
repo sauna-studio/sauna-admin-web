@@ -66,12 +66,14 @@ A confirmed booking may already have an accepted cancellation, so the page warns
 `/refunds` lists accepted cancellations and what is recorded about their refunds, latest first. The rules are in the [API guide](https://github.com/sauna-studio/sauna-api/blob/main/docs/LOCAL_FACILITY_HTTP.md#返金の状況).
 
 - Every member of the facility can read it. The page cannot cancel, refund or retry anything. Cancelling stays on `/stops`.
+- Owners and managers record how they handled a refund by hand. The rules are in [ADR-0062](https://github.com/sauna-studio/sauna-docs/blob/main/docs/adr/0062-refund-resolutions.md). While a record stands, no automatic refund starts, so the page asks to record a payment by another method before making it.
+- A record names what the person saw. If somebody recorded first or the refund changed, nothing is saved and the list is read again. A problem found later brings the entry back.
 - It starts with the cancellations that somebody has to look at: a failed refund, a dispute, contradictory records, or no confirmed refund 24 hours after the acceptance.
 - 返金済み means that a success was confirmed at the shown time. A later failure or dispute replaces it only once the API has recorded that change, and nothing looks for such changes yet.
-- Every problem warns against refunding twice. The page cannot see a refund that somebody made by hand, and such a refund does not clear the entry.
+- Every problem warns against refunding twice. The page cannot see a refund that somebody made by hand until it is recorded.
 - The list does not refresh by itself and nobody is notified. The API returns no payment identifier, so the person who handles payments has to find the payment in Stripe by its time and amount, and make sure that it belongs to this customer.
 
-The API needs its cancellation connection, otherwise the page reports that it cannot read the list. The staff proxy at `/refunds/api` forwards only the facility list and this one read.
+The API needs its cancellation connection, otherwise the page reports that it cannot read the list. The staff proxy at `/refunds/api` forwards only the facility list, this read and the record.
 
 ## Staff shifts and leave
 

@@ -577,7 +577,7 @@ export interface paths {
         };
         /**
          * List accepted cancellations and their refunds, latest first
-         * @description Owners, managers and staff may read, whoever cancelled. With attention=true only cancellations that somebody has to look at. Pass both values of next to continue. Refunds change on their own, so pages do not show one single moment. The customer, the person who decided and all payment identifiers are never included. Unknown and foreign facilities share a fixed 404. Unknown and duplicate query parameters and an Idempotency-Key are rejected. The executable returns 503 without a configured cancellation connection.
+         * @description Owners, managers and staff may read, whoever cancelled. With attention=true only cancellations that somebody has to look at and that no current resolution covers. Pass both values of next to continue. Refunds change on their own, so pages do not show one single moment. The customer, the person who decided and all payment identifiers are never included. Unknown and foreign facilities share a fixed 404. Unknown and duplicate query parameters and an Idempotency-Key are rejected. The executable returns 503 without a configured cancellation connection.
          */
         get: operations["staffListCancellations"];
         put?: never;
@@ -586,6 +586,26 @@ export interface paths {
          * @description Owners and managers only. The first visit must not have started. Nobody can cancel their own booking. The refund is always the whole payment. Send the currency and amount that the person confirmed. Keep one random UUID v4 per cancellation. The same person gets the original receipt for the same request, even after the visit or the refund, while they are still an owner or manager. After a lost reply look up the original key. A 404 or 409 does not prove that an earlier request failed. Register a stop first. Otherwise the seats return to sale after the refund. Query parameters and unknown or duplicate JSON keys are rejected. The executable returns 503 without a configured cancellation connection.
          */
         post: operations["staffCancelBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/facilities/{facilityID}/reservation-cancellations/resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record what was done about a stopped refund
+         * @description Owners and managers only. Adds a statement by this person. It sends no money, lifts no stop and releases no seats. While it stands, no automatic refund starts. A refund that was already sent can still arrive. Reopening lets the automatic refund start again. Send the revision and all problems that the person saw. 409 means that one of them changed, that somebody else recorded first, that there is nothing to reopen, or that the outcome does not fit. Without a problem only reopened fits, and refunded_otherwise after the automatic refund succeeded. Read the list again then. After a lost reply read the list as well. The same revision never records twice. Unknown and foreign bookings share the 409. Missing roles and facilities share a fixed 404. Query parameters, an Idempotency-Key and unknown or duplicate JSON keys are rejected. The executable returns 503 without a configured cancellation connection.
+         */
+        post: operations["staffResolveRefund"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1314,11 +1334,47 @@ export interface components {
              */
             refundStatus: "not_required" | "pending" | "succeeded" | "failed";
             /**
-             * @description Present when somebody has to look at the payment. No automatic step resolves failed, dispute and needs_review. needs_review covers another refund or payment and records that contradict each other. delayed means that the refund is not confirmed 24 hours after the acceptance.
+             * @description The most urgent reason to look at the payment. It stays after a resolution. needs_review covers another refund or payment, a refund that arrived although somebody paid in another way, and records that contradict each other. delayed means that nothing confirmed the refund within 24 hours after the acceptance or after its only sending.
              * @enum {string}
              */
             attention?: "failed" | "dispute" | "needs_review" | "delayed";
+            /** @description Everything that is known. delayed appears only alone. */
+            problems: components["schemas"]["RefundProblem"][];
+            /** @description Number of the latest resolution or 0. */
+            revision: number;
+            resolution?: components["schemas"]["StaffRefundResolution"];
             refundedAt?: components["schemas"]["RecordedInstant"];
+        };
+        /**
+         * @description conflict means that records contradict each other. duplicate means that the automatic refund succeeded although somebody recorded refunded_otherwise.
+         * @enum {string}
+         */
+        RefundProblem: "conflict" | "delayed" | "dispute" | "duplicate" | "failed" | "other_payment" | "other_refund";
+        /** @description The latest resolution, unless it was reopened. A statement by a person and no proof of a refund. */
+        StaffRefundResolution: {
+            /** @enum {string} */
+            outcome: "refunded_in_stripe" | "refunded_otherwise" | "not_needed";
+            /** @description Whether it included every problem that is known now. refunded_in_stripe also covers other_refund. */
+            covered: boolean;
+            recordedAt: components["schemas"]["RecordedInstant"];
+            /** Format: uuid */
+            recordedBy: string;
+            recordedByName?: string;
+        };
+        StaffRefundResolutionRequest: {
+            /** Format: uuid */
+            reservationID: string;
+            expectedRevision: number;
+            problems: components["schemas"]["RefundProblem"][];
+            /**
+             * @description reopened takes back the latest resolution. Record refunded_otherwise before paying, because only the record keeps the automatic refund from starting.
+             * @enum {string}
+             */
+            outcome: "refunded_in_stripe" | "refunded_otherwise" | "not_needed" | "reopened";
+        };
+        StaffRefundResolutionReceipt: {
+            revision: number;
+            recordedAt: components["schemas"]["RecordedInstant"];
         };
         StaffCancellationPosition: {
             /** Format: uuid */
@@ -3723,6 +3779,51 @@ export interface operations {
             403: components["responses"]["LocalFacilityForbidden"];
             404: components["responses"]["LocalFacilityNotFound"];
             /** @description No acceptance confirmed for this key and these terms, including an unknown or foreign booking. Look at the booking again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffResolveRefund: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffRefundResolutionRequest"];
+            };
+        };
+        responses: {
+            /** @description The recorded revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffRefundResolutionReceipt"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description Nothing was recorded for this request. */
             409: {
                 headers: {
                     [name: string]: unknown;

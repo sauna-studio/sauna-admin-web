@@ -6,9 +6,15 @@ const [north, south] = [1, 2].map(id);
 const api = '/refunds/api/staff/facilities';
 const start = new Date('2031-01-03T00:30:00Z');
 const at = (minute: number) => `2031-01-02T00:${String(minute).padStart(2, '0')}:00.123456Z`;
-type Refund = Record<string, string>;
+type Refund = Record<string, unknown> & { reservationID: string; acceptedAt: string };
 
-const refund = (n: number, change: Refund = {}): Refund => ({
+const known: Record<string, string[]> = {
+	failed: ['failed'],
+	dispute: ['dispute'],
+	needs_review: ['conflict'],
+	delayed: ['delayed']
+};
+const refund = (n: number, change: Record<string, unknown> = {}): Refund => ({
 	reservationID: id(n),
 	acceptedAt: at(n),
 	acceptedBy: 'customer',
@@ -18,10 +24,12 @@ const refund = (n: number, change: Refund = {}): Refund => ({
 	totalMinor: '12000',
 	refundMinor: '12000',
 	refundStatus: 'pending',
+	problems: known[change.attention as string] ?? [],
+	revision: 0,
 	...change
 });
 
-async function open(page: Page, refunds: Refund[], change: { two?: boolean } = {}) {
+async function open(page: Page, refunds: Refund[], change: { two?: boolean; role?: string } = {}) {
 	const state = {
 		session: {
 			userID: id(9),
@@ -34,6 +42,8 @@ async function open(page: Page, refunds: Refund[], change: { two?: boolean } = {
 		repeated: [] as Refund[]
 	};
 	const reads: string[] = [];
+	const writes: Record<string, unknown>[] = [];
+	const replies: (number | 'lost' | 'saved but lost')[] = [];
 	await page.clock.install({ time: start });
 	await page.route('**/auth/api/**', (route) =>
 		state.session
@@ -42,23 +52,52 @@ async function open(page: Page, refunds: Refund[], change: { two?: boolean } = {
 	);
 	await page.route('**' + api + '**', (route) => {
 		const request = route.request();
-		expect(request.method()).toBe('GET');
 		const url = new URL(request.url());
 		const [, facility] = url.pathname.slice(api.length).split('/');
 		if (!facility)
 			return route.fulfill({
 				json: {
 					facilities: [
-						{ id: north, name: '北の施設', role: 'staff' },
+						{ id: north, name: '北の施設', role: change.role ?? 'staff' },
 						...(change.two ? [{ id: south, name: '南の施設', role: 'owner' }] : [])
 					]
 				}
 			});
+		if (request.method() === 'POST') {
+			expect(url.pathname.endsWith('/reservation-cancellations/resolution')).toBe(true);
+			expect(request.headers()['x-sauna-csrf'] === 'c'.repeat(43)).toBe(true);
+			const body = request.postDataJSON();
+			writes.push(body);
+			const reply = replies.shift();
+			if (typeof reply === 'number') return route.fulfill({ status: reply, json: {} });
+			if (reply === 'lost') return route.abort();
+			const item = state.refunds.find((other) => other.reservationID === body.reservationID)!;
+			if (item.revision !== body.expectedRevision) return route.fulfill({ status: 409, json: {} });
+			item.revision = body.expectedRevision + 1;
+			item.resolution =
+				body.outcome === 'reopened'
+					? undefined
+					: {
+							outcome: body.outcome,
+							covered: true,
+							recordedAt: at(50),
+							recordedBy: id(9),
+							recordedByName: '田中'
+						};
+			return reply
+				? route.abort()
+				: route.fulfill({ json: { revision: item.revision, recordedAt: at(50) } });
+		}
 		reads.push(url.search);
 		const failure = state.failures.shift();
 		if (failure) return route.fulfill({ status: failure, json: {} });
 		const found = (facility === north ? state.refunds : [])
-			.filter((item) => url.searchParams.get('attention') === 'false' || item.attention)
+			.filter((item) => {
+				const resolution = item.resolution as { covered: boolean } | undefined;
+				return (
+					url.searchParams.get('attention') === 'false' || (item.attention && !resolution?.covered)
+				);
+			})
 			.sort((a, b) => (a.acceptedAt < b.acceptedAt ? 1 : -1));
 		const from =
 			found.findIndex((item) => item.reservationID === url.searchParams.get('after')) + 1;
@@ -76,7 +115,7 @@ async function open(page: Page, refunds: Refund[], change: { two?: boolean } = {
 	await page.goto('/refunds');
 	const list = page.getByRole('region', { name: '取消の一覧' });
 	const button = (name: string) => page.getByRole('button', { name, exact: true });
-	return { state, reads, list, items: list.getByRole('listitem'), button };
+	return { state, reads, writes, replies, list, items: list.locator('ul > li'), button };
 }
 
 test('staff first see the refunds that need somebody, with the reason', async ({ page }) => {
@@ -99,7 +138,7 @@ test('staff first see the refunds that need somebody, with the reason', async ({
 		[3, '支払いの申し立て', '返金は未確認'],
 		[4, '返金の失敗', '返金できていません']
 	] as const) {
-		await expect(items.nth(index).getByText(badge, { exact: true })).toBeVisible();
+		await expect(items.nth(index).getByText(badge, { exact: true }).first()).toBeVisible();
 		await expect(items.nth(index).getByText(status, { exact: true })).toBeVisible();
 		// Somebody may already have refunded by hand, whatever the reason is.
 		await expect(items.nth(index)).toContainText('二重の返金を防ぐため');
@@ -168,4 +207,147 @@ test('a failed read keeps the filter, and lost access removes the list', async (
 	await button('一覧を更新').click();
 	await expect(page.getByRole('link', { name: 'Passkeyでログイン' })).toBeVisible();
 	await expect(items).toHaveCount(0);
+});
+
+test('a manager records what they did, and it can be taken back', async ({ page }) => {
+	const { state, writes, items, button } = await open(
+		page,
+		[
+			refund(1, { refundStatus: 'failed', attention: 'failed', problems: ['dispute', 'failed'] }),
+			refund(2, { attention: 'delayed' })
+		],
+		{ role: 'manager' }
+	);
+	await expect(items).toHaveCount(2);
+	await expect(items.nth(0)).toContainText('必ず先にこの画面に記録し');
+	await expect(items.nth(0).getByRole('button', { name: /対応を記録/ })).toBeVisible();
+	await expect(items.nth(1)).toContainText('支払いの申し立て、返金の失敗');
+
+	await items
+		.nth(1)
+		.getByRole('button', { name: /の取消の対応を記録する/ })
+		.click();
+	const choice = page.getByRole('combobox', { name: '対応の内容' });
+	await expect(choice).toBeFocused();
+	await expect(choice.getByRole('option', { name: '対応済みの記録を取り消す' })).toHaveCount(0);
+	await button('記録せずに閉じる').click();
+	await expect(items.nth(1).getByRole('button')).toBeFocused();
+	expect(writes).toHaveLength(0);
+
+	await items.nth(1).getByRole('button').click();
+	await choice.selectOption('refunded_in_stripe');
+	await button('記録する').click();
+	await expect(page.getByRole('status')).toContainText('対応を記録しました。');
+	expect(writes).toEqual([
+		{
+			reservationID: id(1),
+			expectedRevision: 0,
+			problems: ['dispute', 'failed'],
+			outcome: 'refunded_in_stripe'
+		}
+	]);
+	await expect(items).toHaveCount(1);
+	await button('すべて').click();
+	await expect(items.nth(1)).toContainText('対応済み（Stripe で返金した');
+	await expect(items.nth(1)).toContainText('田中');
+	await expect(items.nth(1)).not.toContainText('二重の返金を防ぐため');
+
+	// Something new was found, so the earlier record no longer covers everything.
+	const [first] = state.refunds;
+	first.resolution = { ...(first.resolution as object), covered: false };
+	await button('確認が必要').click();
+	await expect(items.nth(1)).toContainText('別の問題が見つかりました');
+	await expect(items.nth(1)).toContainText('二重の返金を防ぐため');
+	await items
+		.nth(1)
+		.getByRole('button', { name: /記録し直す/ })
+		.click();
+	await choice.selectOption('reopened');
+	await button('記録する').click();
+	await expect(page.getByRole('status')).toContainText('対応済みの記録を取り消しました。');
+	expect(writes.at(-1)).toMatchObject({ expectedRevision: 1, outcome: 'reopened' });
+});
+
+test('staff can read the records but not write them', async ({ page }) => {
+	const { items } = await open(page, [refund(1, { refundStatus: 'failed', attention: 'failed' })]);
+	await expect(items).toHaveCount(1);
+	await expect(items.first()).toContainText('オーナーか管理者がこの画面に記録');
+	await expect(items.first().getByRole('button')).toHaveCount(0);
+});
+
+test('a record by somebody else wins, and a lost reply claims nothing', async ({ page }) => {
+	const { state, writes, replies, items, button } = await open(
+		page,
+		[refund(1, { refundStatus: 'failed', attention: 'failed' })],
+		{ role: 'owner' }
+	);
+	const status = page.getByRole('status');
+	const choice = page.getByRole('combobox', { name: '対応の内容' });
+	const start = () =>
+		items
+			.first()
+			.getByRole('button', { name: /対応を記録/ })
+			.click();
+	await start();
+	await choice.selectOption('not_needed');
+	replies.push('saved but lost');
+	await button('記録する').click();
+	await expect(status).toContainText('記録できたか確認できていません');
+	await expect(status).not.toContainText('記録しました');
+	// The same revision cannot be recorded twice, so repeating it only shows what happened.
+	await button('記録する').click();
+	await expect(status).toContainText('今回の内容は記録していません。すでに対応が記録されているか');
+	expect(writes).toHaveLength(2);
+	expect(state.refunds[0].revision).toBe(1);
+	await expect(items).toHaveCount(0);
+
+	state.refunds = [refund(2, { refundStatus: 'failed', attention: 'failed' })];
+	await button('一覧を更新').click();
+	await start();
+	await choice.selectOption('refunded_otherwise');
+	state.failures = [503];
+	await button('記録する').click();
+	await expect(status).toContainText('対応を記録しました。表示を更新できなかったため');
+	await button('一覧を更新').click();
+	await expect(items).toHaveCount(0);
+});
+
+test('a manager who also paid by hand reports it after the automatic refund', async ({ page }) => {
+	const { state, writes, items, button } = await open(
+		page,
+		[refund(1, { refundStatus: 'succeeded', refundedAt: at(9) }), refund(2)],
+		{ role: 'manager' }
+	);
+	await button('すべて').click();
+	await expect(items).toHaveCount(2);
+	// Its automatic refund is still on the way.
+	await expect(items.nth(0).getByRole('button')).toHaveCount(0);
+	await items.nth(1).getByRole('button').click();
+	const choice = page.getByRole('combobox', { name: '対応の内容' });
+	await expect(choice.getByRole('option')).toHaveText([
+		'内容を選んでください',
+		'別の方法で返金する、または返金した'
+	]);
+	await choice.selectOption('refunded_otherwise');
+	await button('記録する').click();
+	await expect(page.getByRole('status')).toContainText('対応を記録しました。');
+	expect(writes.at(-1)).toMatchObject({ problems: [], outcome: 'refunded_otherwise' });
+
+	Object.assign(
+		state.refunds.find(({ reservationID }) => reservationID === id(1))!,
+		{
+			attention: 'needs_review',
+			problems: ['duplicate'],
+			resolution: {
+				outcome: 'refunded_otherwise',
+				covered: false,
+				recordedAt: at(50),
+				recordedBy: id(9)
+			}
+		}
+	);
+	await button('確認が必要').click();
+	await expect(items).toHaveCount(1);
+	await expect(items.first()).toContainText('二重に返金している可能性があります');
+	await expect(items.first().getByText('返金済み', { exact: true })).toHaveCount(0);
 });

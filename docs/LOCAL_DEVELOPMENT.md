@@ -67,13 +67,14 @@ A confirmed booking may already have an accepted cancellation, so the page warns
 
 - Every member of the facility can read it. The page cannot cancel, refund or retry anything. Cancelling stays on `/stops`.
 - Owners and managers record how they handled a refund by hand. The rules are in [ADR-0062](https://github.com/sauna-studio/sauna-docs/blob/main/docs/adr/0062-refund-resolutions.md). While a record stands, no automatic refund starts, so the page asks to record a payment by another method before making it.
+- Seats of a handled refund stay until an owner or manager gives them up in a second step. Nobody can take that back, and the automatic refund never starts afterwards. The rules are in [ADR-0063](https://github.com/sauna-studio/sauna-docs/blob/main/docs/adr/0063-decided-seat-release.md).
 - A record names what the person saw. If somebody recorded first or the refund changed, nothing is saved and the list is read again. A problem found later brings the entry back.
 - It starts with the cancellations that somebody has to look at: a failed refund, a dispute, contradictory records, or no confirmed refund 24 hours after the acceptance.
 - 返金済み means that a success was confirmed at the shown time. A later failure or dispute replaces it only once the API has recorded that change, and nothing looks for such changes yet.
 - Every problem warns against refunding twice. The page cannot see a refund that somebody made by hand until it is recorded.
 - The list does not refresh by itself and nobody is notified. The API returns no payment identifier, so the person who handles payments has to find the payment in Stripe by its time and amount, and make sure that it belongs to this customer.
 
-The API needs its cancellation connection, otherwise the page reports that it cannot read the list. The staff proxy at `/refunds/api` forwards only the facility list, this read and the record.
+The API needs its cancellation connection, otherwise the page reports that it cannot read the list. The staff proxy at `/refunds/api` forwards only the facility list, this read, the record and the decision about seats.
 
 ## Staff shifts and leave
 

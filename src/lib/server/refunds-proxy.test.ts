@@ -16,7 +16,8 @@ const refund = {
 	refundMinor: '1000',
 	refundStatus: 'pending',
 	problems: [],
-	revision: 0
+	revision: 0,
+	seats: 'held'
 };
 const record = {
 	reservationID: id(2),
@@ -106,6 +107,21 @@ describe('fixed refund status BFF', () => {
 		}
 		const conflict = await run('POST', list + '/resolution', {}, 409, record);
 		expect(conflict.response.status).toBe(409);
+	});
+
+	it('forwards a decision about seats without anything else', async () => {
+		const receipt = { decidedAt: moment };
+		const body = { reservationID: id(2), expectedRevision: 1 };
+		const { response, fetcher } = await run('POST', list + '/seat-release', receipt, 200, body);
+		expect(response.status).toBe(200);
+		expect(fetcher.mock.calls[0][0]).toBe('http://127.0.0.1:8080/' + list + '/seat-release');
+		for (const change of [{ expectedRevision: -1 }, { seats: 'released' }, { problems: [] }]) {
+			const refused = await run('POST', list + '/seat-release', receipt, 200, {
+				...body,
+				...change
+			});
+			expect(refused.response.status).toBe(400);
+		}
 	});
 
 	it('hides replies that contradict themselves or name a payment', async () => {

@@ -2,8 +2,10 @@ import { staffClient } from '../staff/client.js';
 import {
 	refundPageSchema,
 	resolutionReceiptSchema,
+	seatReleaseReceiptSchema,
 	type Position,
-	type Resolution
+	type Resolution,
+	type SeatRelease
 } from './schemas.js';
 
 export const pageSize = 20;
@@ -26,6 +28,14 @@ export function refundsClient(csrfToken: string, signal: AbortSignal) {
 					body
 				}),
 				resolutionReceiptSchema
+			),
+		releaseSeats: async (facilityID: string, body: SeatRelease) =>
+			read(
+				await api.POST('/staff/facilities/{facilityID}/reservation-cancellations/seat-release', {
+					params: { path: { facilityID }, header: change },
+					body
+				}),
+				seatReleaseReceiptSchema
 			)
 	};
 }

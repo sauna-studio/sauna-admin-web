@@ -29,7 +29,7 @@ export const bookingStates: Record<BookingState['state'], { label: string; text:
 	},
 	accepted: {
 		label: '取消を受付済み',
-		text: '返金と予約枠の解放は、受付の後に別に処理されます。返金の状況は「取消と返金の状況」の画面で確認できます。'
+		text: '返金と予約枠の解放は、受付の後に別に処理されます。返金と予約枠の状況は「取消と返金の状況」の画面で確認できます。'
 	},
 	unpaid: {
 		label: '支払い前',

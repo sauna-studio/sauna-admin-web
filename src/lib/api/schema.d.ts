@@ -612,6 +612,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/facilities/{facilityID}/reservation-cancellations/seat-release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give up the seats of a cancellation that was handled by hand
+         * @description Owners and managers only. Needs seats that the cancelled booking still keeps, and either a resolution that covers every known problem or a refund that is settled without a problem. The second case is rare, because such seats normally become free by themselves. Records a decision that nobody can take back. The seats become free within seconds, and anybody can then book the time unless a stop covers it. The automatic refund never starts afterwards, even if the resolution is reopened. Changes no refund. 409 means that the resolution changed, that a new problem is known, or that the seats were already given up, so read the list again, also after a lost reply. Unknown and foreign bookings share the 409. Missing roles and facilities share a fixed 404. Query parameters, an Idempotency-Key and unknown or duplicate JSON keys are rejected. The executable returns 503 without a configured cancellation connection.
+         */
+        post: operations["staffReleaseSeats"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/facilities/{facilityID}/reservation-cancellations/receipt": {
         parameters: {
             query?: never;
@@ -1343,6 +1363,11 @@ export interface components {
             /** @description Number of the latest resolution or 0. */
             revision: number;
             resolution?: components["schemas"]["StaffRefundResolution"];
+            /**
+             * @description Whether the cancelled booking still keeps its seats from others. releasing means that the facility decided to give them up and that the seats become free within seconds.
+             * @enum {string}
+             */
+            seats: "held" | "releasing" | "released";
             refundedAt?: components["schemas"]["RecordedInstant"];
         };
         /**
@@ -1371,6 +1396,14 @@ export interface components {
              * @enum {string}
              */
             outcome: "refunded_in_stripe" | "refunded_otherwise" | "not_needed" | "reopened";
+        };
+        StaffSeatReleaseRequest: {
+            /** Format: uuid */
+            reservationID: string;
+            expectedRevision: number;
+        };
+        StaffSeatReleaseReceipt: {
+            decidedAt: components["schemas"]["RecordedInstant"];
         };
         StaffRefundResolutionReceipt: {
             revision: number;
@@ -1454,6 +1487,11 @@ export interface components {
              * @enum {string}
              */
             cancelledBy?: "facility";
+            /**
+             * @description Present only for a cancelled booking whose refund is not confirmed and that the facility handles by hand. facility_refund means that the facility refunds or has refunded by itself. facility_checked means that it looked at the payment and sees nothing left to refund. Both are statements by the facility, so never present them as a completed refund. refundStatus and needsReview stay unchanged.
+             * @enum {string}
+             */
+            refundHandling?: "facility_refund" | "facility_checked";
             /** @description Operations available at the time of reading. Checkout is offered only with a configured gateway that accepts the saved amount, currency and deadline. Empty when needsReview is true. */
             actions: ("start_checkout" | "resume_checkout" | "cancel_hold" | "preview_cancellation")[];
             createdAt: components["schemas"]["InventoryHoldTimestamp"];
@@ -3817,6 +3855,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffRefundResolutionReceipt"];
+                };
+            };
+            400: components["responses"]["LocalFacilityBadRequest"];
+            401: components["responses"]["LocalFacilityUnauthorized"];
+            403: components["responses"]["LocalFacilityForbidden"];
+            404: components["responses"]["LocalFacilityNotFound"];
+            /** @description Nothing was recorded for this request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InventoryHoldConflict"];
+                };
+            };
+            413: components["responses"]["LocalFacilityTooLarge"];
+            429: components["responses"]["LocalFacilityRateLimited"];
+            503: components["responses"]["LocalFacilityUnavailable"];
+        };
+    };
+    staffReleaseSeats: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: "http://localhost:5174";
+                "X-Sauna-CSRF": string;
+            };
+            path: {
+                facilityID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffSeatReleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description The decision was recorded. The seats are not free yet. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffSeatReleaseReceipt"];
                 };
             };
             400: components["responses"]["LocalFacilityBadRequest"];

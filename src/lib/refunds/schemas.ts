@@ -34,6 +34,7 @@ export const refundSchema = z
 		refundedAt: instant.optional(),
 		problems,
 		revision: z.int().min(0).max(1000),
+		seats: z.enum(['held', 'releasing', 'released']),
 		resolution: z
 			.strictObject({
 				outcome: z.enum(outcomes),
@@ -73,6 +74,15 @@ export const resolutionReceiptSchema = z.strictObject({
 	recordedAt: instant
 }) satisfies z.ZodType<Schemas['StaffRefundResolutionReceipt']>;
 
+export const seatReleaseSchema = z.strictObject({
+	reservationID: guid,
+	expectedRevision: z.int().min(0).max(1000)
+}) satisfies z.ZodType<Schemas['StaffSeatReleaseRequest']>;
+export const seatReleaseReceiptSchema = z.strictObject({
+	decidedAt: instant
+}) satisfies z.ZodType<Schemas['StaffSeatReleaseReceipt']>;
+
+export type SeatRelease = z.infer<typeof seatReleaseSchema>;
 export type Resolution = z.infer<typeof resolutionSchema>;
 export type Refund = z.infer<typeof refundSchema>;
 export type Position = NonNullable<z.infer<typeof refundPageSchema>['next']>;

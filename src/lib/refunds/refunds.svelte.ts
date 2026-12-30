@@ -2,7 +2,7 @@ import { StaffFailure } from '#lib/staff/client.js';
 import type { Facility } from '#lib/staff/schemas.js';
 import { StaffPage } from '#lib/staff/staff-page.svelte.js';
 import { refundsClient } from './client.js';
-import { outcomesFor } from './labels.js';
+import { canReleaseSeats, outcomesFor } from './labels.js';
 import { resolutionSchema, type Position, type Refund } from './schemas.js';
 
 type Client = ReturnType<typeof refundsClient>;
@@ -16,6 +16,8 @@ export class RefundsView extends StaffPage<Client> {
 	/** The cancellation whose record is being written, as it was shown at that time. */
 	recording = $state.raw<Refund | null>(null);
 	outcome = $state('');
+	/** The cancellation whose seats the person is about to give up. */
+	releasing = $state.raw<Refund | null>(null);
 	private asked: boolean | null = null;
 
 	protected connect = refundsClient;
@@ -24,6 +26,7 @@ export class RefundsView extends StaffPage<Client> {
 		this.refunds = [];
 		this.next = null;
 		this.stopRecording();
+		this.stopReleasing();
 	}
 
 	protected async read(api: Client, facility: Facility) {
@@ -35,6 +38,7 @@ export class RefundsView extends StaffPage<Client> {
 			this.next = page.next ?? null;
 			// The person has to decide about what is shown now.
 			this.stopRecording();
+			this.stopReleasing();
 		};
 	}
 
@@ -53,6 +57,7 @@ export class RefundsView extends StaffPage<Client> {
 
 	startRecording(refund: Refund) {
 		if (this.busy || !this.canChange || !outcomesFor(refund).length) return;
+		this.stopReleasing();
 		this.recording = refund;
 		this.outcome = '';
 		this.notice = '';
@@ -77,30 +82,71 @@ export class RefundsView extends StaffPage<Client> {
 			return Promise.resolve();
 		}
 		const { outcome } = request.data;
+		const kept =
+			outcome !== 'reopened' && recording.seats === 'held'
+				? '予約枠はまだ残っています。空けるときは、「すべて」の一覧から操作してください。'
+				: '';
+		return this.submit(
+			(api) => api.resolve(facility.id, request.data),
+			outcome === 'reopened' ? '対応済みの記録を取り消しました。' : '対応を記録しました。' + kept,
+			'今回の内容は記録していません。すでに対応が記録されているか、返金の状況が変わりました。「すべて」で最新の状態を確認してください。',
+			'記録できたか確認できていません。一覧を更新して確認してください。同じ対応が二重に記録されることはありません。'
+		);
+	}
+
+	startReleasing(refund: Refund) {
+		if (this.busy || !this.canChange || !canReleaseSeats(refund, this.now)) return;
+		this.stopRecording();
+		this.releasing = refund;
+		this.notice = '';
+	}
+
+	stopReleasing() {
+		this.releasing = null;
+	}
+
+	releaseSeats() {
+		const { facility, releasing } = this;
+		if (!facility || !releasing || !this.canChange) return Promise.resolve();
+		const { reservationID, revision: expectedRevision } = releasing;
+		return this.submit(
+			(api) => api.releaseSeats(facility.id, { reservationID, expectedRevision }),
+			'予約枠を空けると決めました。数秒後に空きます。',
+			'今回の操作では予約枠を空けていません。すでに空いているか、返金の状況が変わりました。「すべて」で最新の状態を確認してください。',
+			'予約枠を空けられたか確認できていません。一覧を更新して確認してください。'
+		);
+	}
+
+	/** Sends one change and reads the list again, whether or not the API accepted it. */
+	private submit(
+		send: (api: Client) => Promise<unknown>,
+		accepted: string,
+		refused: string,
+		unknown: string
+	) {
 		return this.run(async (api, signal) => {
 			this.sent = true;
-			let done =
-				outcome === 'reopened' ? '対応済みの記録を取り消しました。' : '対応を記録しました。';
+			let done = accepted;
 			try {
-				await api.resolve(facility.id, request.data);
+				await send(api);
 				this.saved = done;
 			} catch (error) {
 				signal.throwIfAborted();
 				if (!(error instanceof StaffFailure) || error.status !== 409) throw error;
-				done =
-					'今回の内容は記録していません。すでに対応が記録されているか、返金の状況が変わりました。「すべて」で最新の状態を確認してください。';
+				done = refused;
 			}
 			this.sent = false;
 			this.stopRecording();
+			this.stopReleasing();
 			try {
-				await this.load(api, signal, facility);
+				await this.load(api, signal, this.facility!);
 				this.notice = done;
 			} catch (error) {
 				signal.throwIfAborted();
 				if (error instanceof StaffFailure && [401, 403].includes(error.status)) throw error;
 				this.notice = done + '表示を更新できなかったため、一覧を更新してください。';
 			}
-		}, '記録できたか確認できていません。一覧を更新して確認してください。同じ対応が二重に記録されることはありません。');
+		}, unknown);
 	}
 
 	more() {

@@ -2,7 +2,9 @@ import { z } from 'zod';
 import {
 	refundPageSchema,
 	resolutionReceiptSchema,
-	resolutionSchema
+	resolutionSchema,
+	seatReleaseReceiptSchema,
+	seatReleaseSchema
 } from '#lib/refunds/schemas.js';
 import { facilityPageSchema, guid, instant } from '#lib/staff/schemas.js';
 import { limitQuery, proxyStaff, type Target } from './staff-proxy.js';
@@ -38,6 +40,8 @@ function route(method: string, path: string): Target | null {
 			return { output: refundPageSchema, query: listQuery };
 		case 'POST resolution':
 			return { output: resolutionReceiptSchema, input: resolutionSchema };
+		case 'POST seat-release':
+			return { output: seatReleaseReceiptSchema, input: seatReleaseSchema };
 		default:
 			return null;
 	}
